@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { useIndicatorSeries, useSymbolChart } from '../../lib/api'
 import { fmtDate, fmtLevel } from '../../lib/format'
 import { symbolPath } from '../../lib/symbolNav'
+import { NotesButton } from '../notes/NoteButton'
 import { TimeChart, type PaneSpec } from '../charts/TimeChart'
 import { indicatorSeries } from '../symbols/indicatorSeries'
 import { ErrorState, Skeleton, Warnings } from '../ui'
@@ -68,7 +69,8 @@ export function PricePreview({ symbolKey, label, barDate }: { symbolKey: string;
         <span className="font-semibold text-ink-2">{label}</span>
         <span>Diario · 1 año · medias de 50 y 200 sesiones · volumen</span>
         {barDate && data && !data.dates.includes(barDate) && <span>La barra del {fmtDate(barDate)} queda fuera de la ventana</span>}
-        <Link to={symbolPath(symbolKey)} className="ml-auto inline-flex items-center gap-1 font-medium text-accent hover:underline">
+        <NotesButton symbolKey={symbolKey} label={label.split(' · ')[0]} className="ml-auto -my-1" />
+        <Link to={symbolPath(symbolKey)} className=" inline-flex items-center gap-1 font-medium text-accent hover:underline">
           Abrir en Símbolos <ExternalLink size={12} />
         </Link>
       </div>

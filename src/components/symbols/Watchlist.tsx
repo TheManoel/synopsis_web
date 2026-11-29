@@ -8,6 +8,7 @@ import type { WatchItem } from '../../lib/types'
 import { Sparkline } from '../charts/Sparkline'
 import { Delta, ErrorState, Skeleton, Warnings } from '../ui'
 import { symbolPath } from '../../lib/symbolNav'
+import { NoteMark } from '../notes/NoteButton'
 
 function Row({
   item,
@@ -44,6 +45,7 @@ function Row({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
             <span className="truncate text-[13px] font-semibold text-ink">{item.ticker}</span>
+            <NoteMark symbolKey={item.key} label={item.ticker} />
             {item.warnings.length > 0 && (
               <span title={item.warnings.join(' · ')}>
                 <AlertTriangle size={11} className="text-warn" aria-label={item.warnings.join(' · ')} />

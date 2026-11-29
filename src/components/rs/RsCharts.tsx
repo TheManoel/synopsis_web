@@ -10,6 +10,7 @@ import { TimeChart, type PaneSpec, type Pt } from '../charts/TimeChart'
 import { Delta, ErrorState, Segmented, Skeleton, Warnings } from '../ui'
 import { fmtFromHigh, fmtPp, RS_RANGES as RANGES } from '../../lib/rs'
 import { PctCell, PinButton } from './parts'
+import { NotesButton } from '../notes/NoteButton'
 
 /** Lens identity in a chart: fixed series slots (12M, 3M, 1M = s1, s2, s3). */
 const lensColor = (lenses: RsLensRef[], key: string) => seriesColor(Math.max(0, lenses.findIndex((l) => l.key === key)))
@@ -236,6 +237,7 @@ export function MemberDetail({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <PinButton item={{ universe, kind: 'member', code: memberKey, label: title }} />
+          <NotesButton symbolKey={memberKey} label={title} />
           <Link
             to={`/simbolos/${encodeURIComponent(memberKey)}`}
             className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-ink-3 hover:bg-surface-2 hover:text-ink-2"

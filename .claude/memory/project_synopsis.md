@@ -15,13 +15,14 @@ metadata:
 
 | página | ruta | endpoint principal |
 |---|---|---|
-| Índices | `/indices` | `/markets/sections/indices` |
+| Mercados · Índices | `/mercados/indices` | `/markets/sections/indices` |
 | Amplitud NYSE | `/amplitud` | `/breadth/nyse` |
 | Grupos y rotación | `/grupos` | `/groups/*` — ver [[project_groups_rotation]] |
-| Materias primas | `/materias-primas` | `/markets/sections/commodities` |
-| Divisas y bonos | `/divisas-bonos` | `/markets/sections/rates_fx` |
+| Mercados · Materias primas | `/mercados/materias-primas` | `/markets/sections/commodities` |
+| Mercados · Divisas y bonos | `/mercados/divisas-bonos` | `/markets/sections/rates_fx` |
 | Opciones (PoC) | `/opciones` | `/options/spx/*` — ver [[project_options_poc]] |
 | Símbolos | `/simbolos/:key` | `/symbols/*` — ver [[project_symbols]] |
+| Notas | `/notas` | `/notes` — ver [[project_symbol_notes]] |
 | Fuerza relativa | `/fuerza-relativa` | `/rs/*` — ver [[project_relative_strength]] |
 | Strategy Lab | `/strategy-lab` | `/strategy-lab/*` — ver [[project_strategy_lab]] |
 | Administración | `/sistema` | `/admin/*` — ver [[project_admin_panel]] |

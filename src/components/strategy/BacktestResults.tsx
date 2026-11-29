@@ -6,6 +6,7 @@ import { seriesColor } from '../../lib/theme'
 import type { Backtest, Overlay, PerformanceSummary, Scale as SeriesScale } from '../../lib/types'
 import { TimeChart, type Marker, type PaneSpec, type Pt, type SeriesSpec, type ZoneLayer } from '../charts/TimeChart'
 import { Card, InfoTip, Pill, Segmented, Warnings } from '../ui'
+import { NotesButton } from '../notes/NoteButton'
 
 /** The result of a backtest, as the Strategy Lab and the Symbols page show it. */
 
@@ -329,8 +330,11 @@ export function BacktestResults({
     <div className={clsx('min-w-0 space-y-4', stale && 'is-stale')}>
       <div className="card px-4 py-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="text-[15px] font-semibold text-ink">
-            {r.strategy_label} <span className="text-ink-3">·</span> {r.instrument_label}
+          <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+            <span>
+              {r.strategy_label} <span className="text-ink-3">·</span> {r.instrument_label}
+            </span>
+            <NotesButton symbolKey={r.instrument_key} label={r.instrument_label} />
           </h2>
           <span className="num text-xs text-ink-3">
             {fmtDate(r.start)} – {fmtDate(r.end)} · {fmtNum(r.sessions, 0)} sesiones

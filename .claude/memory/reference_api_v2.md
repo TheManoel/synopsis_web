@@ -41,6 +41,7 @@ metadata:
 | `GET /symbols/indicators` | — | catálogo `core/symbols/domain/indicators.py` + marcos y ventanas |
 | `GET /symbols/search` | `q`, `limit` | `SqlSymbolDirectory.candidates` + `core/symbols/services/search.rank_hits` |
 | `GET/PUT /symbols/watchlist` | PUT `{keys}` (lista entera) | `watchlist_store` (YAML) + `compute_reading` por clave |
+| `GET/POST /notes`, `PUT/DELETE /notes/{id}` | POST `{key,text}`, PUT `{text}`; GET devuelve todas | `notes_store` (YAML `config/synopsis/user/notes.yaml`); nombre del símbolo resuelto en `SymbolsService._names` |
 | `GET /rs/universes` | — | calendario guardado + retraso frente a la base (`board.sessions_after`) |
 | `GET /rs/{u}/board` | `as_of`, `delta` 5\|21\|63 | barra guardada entera: `group_rows_from` + `board.excess_breadth`; 422 si la fecha precede al histórico |
 | `GET /rs/{u}/groups/{scope}/{code}/history` | `range`, `as_of` | `rs_group_bar` (80/20), semanal si > 3 años (`board.weekly_last`) |

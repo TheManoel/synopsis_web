@@ -5,6 +5,7 @@ import { DASH, fmtDate, fmtLevel, fmtNum, fmtPct } from '../../lib/format'
 import type { Scale, ScreenHit, UniverseScreen } from '../../lib/types'
 import { Card, InfoTip, Pill, Warnings } from '../ui'
 import { Signed } from './BacktestResults'
+import { NoteMark } from '../notes/NoteButton'
 
 /** The screen of a universe: the members whose entry rule holds now. Every
  *  figure is the core's; the page only orders, filters and formats. */
@@ -155,6 +156,7 @@ export function UniverseScreenResults({ r, stale, onOpenSymbol }: { r: UniverseS
                     <td className="max-w-[220px] px-2 py-1.5">
                       <div className="flex items-baseline gap-1.5 whitespace-nowrap" title={`${h.name} · ${h.sector} · ${h.industry}`}>
                         <span className="font-medium text-ink">{h.ticker}</span>
+                        <NoteMark symbolKey={h.key} label={h.ticker} className="self-center" />
                         <span className="truncate text-xs text-ink-3">{h.name}</span>
                       </div>
                     </td>

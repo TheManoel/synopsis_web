@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Activity, ChartCandlestick, FileText, FlaskConical, Flame, Gauge, Landmark, Moon, Orbit, ScanSearch, Search, Server, Sigma, Sun, type LucideIcon } from 'lucide-react'
+import { Activity, ChartCandlestick, FileText, FlaskConical, Gauge, Moon, Orbit, ScanSearch, Search, Server, Sigma, StickyNote, Sun, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { useSection } from '../lib/api'
@@ -8,6 +8,8 @@ import { setTheme, useTheme } from '../lib/theme'
 import type { InstrumentCard } from '../lib/types'
 import { Delta } from './ui'
 import { CommandPalette } from './symbols/CommandPalette'
+import { NotesDrawer } from './notes/NotesDrawer'
+import { NoteMark } from './notes/NoteButton'
 import { openSymbolSearch } from '../lib/symbolNav'
 
 type NavItem = { to: string; label: string; icon: LucideIcon; badge?: string }
@@ -16,11 +18,9 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: 'Mercados',
     items: [
-      { to: '/indices', label: 'Índices', icon: ChartCandlestick },
+      { to: '/mercados', label: 'Mercados', icon: ChartCandlestick },
       { to: '/amplitud', label: 'Amplitud', icon: Activity },
       { to: '/grupos', label: 'Grupos y rotación', icon: Orbit },
-      { to: '/materias-primas', label: 'Materias primas', icon: Flame },
-      { to: '/divisas-bonos', label: 'Divisas y bonos', icon: Landmark },
       { to: '/opciones', label: 'Opciones', icon: Sigma, badge: 'PoC' },
     ],
   },
@@ -30,6 +30,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { to: '/simbolos', label: 'Símbolos', icon: ScanSearch },
       { to: '/fuerza-relativa', label: 'Fuerza relativa', icon: Gauge },
       { to: '/informes', label: 'Informes', icon: FileText },
+      { to: '/notas', label: 'Notas', icon: StickyNote },
     ],
   },
   {
@@ -85,10 +86,11 @@ function ThemeToggle() {
 function TapeItem({ card }: { card: InstrumentCard }) {
   const d1 = card.changes.find((c) => c.horizon === '1D')
   return (
-    <div className="flex shrink-0 items-baseline gap-2 px-3" title={card.as_of ? `${card.live ? `Provisional (${card.live.source})` : 'Cierre'} ${card.as_of}` : undefined}>
+    <div className="group flex shrink-0 items-baseline gap-2 px-3" title={card.as_of ? `${card.live ? `Provisional (${card.live.source})` : 'Cierre'} ${card.as_of}` : undefined}>
       <span className="text-[11px] font-medium text-ink-2">{card.label}</span>
       <span className="num text-xs text-ink">{fmtLevel(card.last, card.kind)}</span>
       <Delta value={d1?.value} text={fmtChange(d1, card.kind)} className="text-[11px]" />
+      <NoteMark symbolKey={card.key} label={card.label} className="self-center" />
     </div>
   )
 }
@@ -190,6 +192,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Tape />
         <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-6 md:px-8">{children}</main>
         <CommandPalette />
+        <NotesDrawer />
       </div>
     </div>
   )

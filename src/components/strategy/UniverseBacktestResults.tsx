@@ -6,6 +6,7 @@ import type { Band, UniverseBacktest, UniverseBacktestJob, UniverseGroup, Univer
 import { TimeChart, type PaneSpec, type Pt } from '../charts/TimeChart'
 import { Card, InfoTip, Pill, Segmented, Warnings } from '../ui'
 import { Row, Signed } from './BacktestResults'
+import { NoteMark } from '../notes/NoteButton'
 
 /** The result of a strategy backtested on a universe: one portfolio of N slots
  *  over every member's trades. Every figure is the core's; the bands are the
@@ -334,6 +335,7 @@ function SymbolsCard({ r, onOpen }: { r: UniverseBacktest; onOpen: (s: UniverseS
                 <td className="max-w-[200px] px-2 py-1.5">
                   <div className="flex items-baseline gap-1.5 whitespace-nowrap" title={s.name}>
                     <span className="font-medium text-ink">{s.ticker}</span>
+                    <NoteMark symbolKey={s.key} label={s.ticker} className="self-center" />
                     <span className="truncate text-xs text-ink-3">{s.name}</span>
                     {STATUS[s.status] && <Pill tone="neutral">{STATUS[s.status]}</Pill>}
                   </div>

@@ -21,6 +21,7 @@
 - [Niveles de opciones de Montoya](project_analyst_option_levels.md) — SpotGamma vía Montoya en escalones sobre el SPX, alineación con ^SPX y viaje en el tiempo
 - [Opciones (PoC SPX)](project_options_poc.md) — fuente, método, supuestos y limitaciones de la cadena
 - [Símbolos](project_symbols.md) — análisis gráfico de un activo: indicadores del core por spec, watchlist YAML, ⌘K, fuerza relativa, etapa
+- [Notas sobre símbolos](project_symbol_notes.md) — notas por clave en YAML, panel global desde cualquier vista del símbolo, /notas
 - [Fuerza relativa](project_relative_strength.md) — histórico RS guardado por universo → sector → industria → valor, viaje en el tiempo, comparación; avisa el retraso del cron
 - [Strategy Lab](project_strategy_lab.md) — estrategias como plantillas de reglas, backtest vs comprar y mantener, Golden Cross
 - [Informes externos](project_external_reports.md) — McClellan (Timing Models en BD, ciclos, COT) y Montoya (Substack → ods.montoya_post): dato externo point-in-time vs feature nativa, PDF en screener_data

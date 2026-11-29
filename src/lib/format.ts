@@ -142,6 +142,10 @@ export function fmtDuration(s: number | null | undefined): string {
 const dateTimeFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 export const fmtDateTime = (iso: string | null | undefined) => (iso ? dateTimeFmt.format(new Date(iso)) : DASH)
 
+const fullDateTimeFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+/** «29 nov 2026, 10:09» (local time). */
+export const fmtFullDateTime = (iso: string | null | undefined) => (iso ? fullDateTimeFmt.format(new Date(iso)) : DASH)
+
 const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' })
 /** «hace 5 minutos», «dentro de 3 horas». */
 export function fmtAgo(iso: string | null | undefined, now = Date.now()): string {

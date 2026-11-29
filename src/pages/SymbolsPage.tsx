@@ -21,6 +21,7 @@ import {
   fmtShortDate,
 } from '../lib/format'
 import { symbolPath } from '../lib/symbolNav'
+import { NotesButton } from '../components/notes/NoteButton'
 import type { EarningsRow, RelativeTable, RsRank, StageInfo, SymbolProfile, TechnicalReading } from '../lib/types'
 
 const LAST_KEY = 'synopsis.symbols.last'
@@ -159,6 +160,7 @@ function Header({ p, watched, onToggle }: { p: SymbolProfile; watched: boolean; 
               <Star size={18} className={watched ? 'fill-warn' : undefined} />
               <span className="sr-only">{watched ? 'Quitar de la watchlist' : 'Añadir a la watchlist'}</span>
             </button>
+            <NotesButton symbolKey={p.key} label={p.ticker} />
             {p.status && p.status !== 'ACTIVE' && <Pill tone="warn">{p.status === 'NOT_ACTIVE' ? 'No activo' : p.status}</Pill>}
           </div>
           <div className="text-sm text-ink-2">{p.name}</div>

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
-import { Loader2, Search, Star } from 'lucide-react'
+import { Loader2, Search, Star, StickyNote } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { useSymbolSearch } from '../../lib/api'
+import { useNotes, useSymbolSearch } from '../../lib/api'
 import { assetTypeLabel } from '../../lib/format'
 import type { SymbolHit } from '../../lib/types'
 
@@ -39,6 +39,8 @@ export function SymbolSearch({
   const [active, setActive] = useState(0)
   const q = useDebounced(text.trim(), 150)
   const { data, isFetching, isError } = useSymbolSearch(q)
+  const notes = useNotes().data?.notes
+  const noteCount = (key: string) => notes?.filter((n) => n.key === key).length ?? 0
   const hits = q && data?.query === q ? data.hits : q ? (data?.hits ?? []) : []
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -126,6 +128,12 @@ export function SymbolSearch({
                 <div className="flex items-center gap-1.5">
                   <span className="text-[13px] font-semibold text-ink">{h.ticker}</span>
                   {watched?.has(h.key) && <Star size={11} className="fill-warn text-warn" aria-label="En la watchlist" />}
+                  {noteCount(h.key) > 0 && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-accent" title={`${noteCount(h.key)} ${noteCount(h.key) === 1 ? 'nota' : 'notas'}`}>
+                      <StickyNote size={11} aria-hidden />
+                      <span className="num">{noteCount(h.key)}</span>
+                    </span>
+                  )}
                   {!h.active && <span className="text-[10px] text-warn">no activo</span>}
                 </div>
                 <div className="truncate text-[11px] text-ink-3">{h.name ?? '—'}</div>

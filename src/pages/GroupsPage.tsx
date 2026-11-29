@@ -18,6 +18,7 @@ import {
   headingLabel,
 } from '../lib/rotation'
 import type { ParticipationLens, Quadrant, RotationBoard, RotationGroup, Timeframe } from '../lib/types'
+import { NoteMark, NotesButton } from '../components/notes/NoteButton'
 
 const SHORT_TITLE: Record<string, string> = {
   us_sectors: 'Sectores EE. UU.',
@@ -231,6 +232,7 @@ function GroupReading({ board, group }: { board: RotationBoard; group: RotationG
         <span className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-[15px]">{group.label}</span>
           <span className="text-xs font-normal text-ink-3">{group.symbol}</span>
+          <NotesButton symbolKey={group.key} label={group.symbol} className="self-center" />
         </span>
       }
       subtitle={`Lectura al ${fmtDate(group.as_of)}`}
@@ -382,12 +384,13 @@ function RotationTable({ board, selected, onSelect }: { board: RotationBoard; se
               <tr
                 key={g.symbol}
                 onClick={() => onSelect(g.symbol)}
-                className={clsx('cursor-pointer border-t border-line transition-colors', selected === g.symbol ? 'bg-accent-soft' : 'hover:bg-surface-2')}
+                className={clsx('group cursor-pointer border-t border-line transition-colors', selected === g.symbol ? 'bg-accent-soft' : 'hover:bg-surface-2')}
               >
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-ink">{g.label}</span>
                     <span className="text-[11px] text-ink-3">{g.symbol}</span>
+                    <NoteMark symbolKey={g.key} label={g.symbol} className="self-center" />
                     {g.warnings.length > 0 && <Pill tone="warn" title={g.warnings.join(' · ')}>aviso</Pill>}
                   </div>
                 </td>

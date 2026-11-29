@@ -186,11 +186,19 @@ function SeriesRow({
           })
         }}
       >
-        {ctx.vocab.series_kinds.map((k) => (
-          <option key={k.kind} value={k.kind}>
-            {k.label}
-          </option>
-        ))}
+        {ctx.vocab.series_groups.map((g) => {
+          // A kind no longer offered stays listed while this series uses it.
+          const listed = ctx.vocab.series_kinds.filter((k) => k.group === g.value && (k.offered || k.kind === s.kind))
+          return listed.length ? (
+            <optgroup key={g.value} label={g.label}>
+              {listed.map((k) => (
+                <option key={k.kind} value={k.kind}>
+                  {k.label}
+                </option>
+              ))}
+            </optgroup>
+          ) : null
+        })}
       </select>
       {kind?.params
         .filter((p) => applies(p, s.params))

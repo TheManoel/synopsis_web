@@ -13,6 +13,7 @@ const SymbolsPage = lazy(() => import('./pages/SymbolsPage').then((m) => ({ defa
 const SymbolsIndex = lazy(() => import('./pages/SymbolsPage').then((m) => ({ default: m.SymbolsIndex })))
 const RelativeStrengthPage = lazy(() => import('./pages/RelativeStrengthPage').then((m) => ({ default: m.RelativeStrengthPage })))
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
+const NotesPage = lazy(() => import('./pages/NotesPage').then((m) => ({ default: m.NotesPage })))
 const OptionsPage = lazy(() => import('./pages/OptionsPage').then((m) => ({ default: m.OptionsPage })))
 
 const client = new QueryClient({
@@ -28,20 +29,23 @@ export default function App() {
         <Shell>
           <Suspense fallback={<Skeleton className="h-[480px]" />}>
           <Routes>
-            <Route path="/" element={<Navigate to="/indices" replace />} />
-            <Route path="/indices" element={<MarketSectionPage key="indices" section="indices" />} />
+            <Route path="/" element={<Navigate to="/mercados/indices" replace />} />
+            <Route path="/mercados" element={<Navigate to="/mercados/indices" replace />} />
+            <Route path="/mercados/:tab" element={<MarketSectionPage />} />
+            <Route path="/indices" element={<Navigate to="/mercados/indices" replace />} />
+            <Route path="/materias-primas" element={<Navigate to="/mercados/materias-primas" replace />} />
+            <Route path="/divisas-bonos" element={<Navigate to="/mercados/divisas-bonos" replace />} />
             <Route path="/amplitud" element={<BreadthPage />} />
             <Route path="/grupos" element={<GroupsPage />} />
-            <Route path="/materias-primas" element={<MarketSectionPage key="commodities" section="commodities" />} />
-            <Route path="/divisas-bonos" element={<MarketSectionPage key="rates_fx" section="rates_fx" />} />
             <Route path="/opciones" element={<OptionsPage />} />
             <Route path="/simbolos" element={<SymbolsIndex />} />
             <Route path="/simbolos/:key" element={<SymbolsPage />} />
             <Route path="/fuerza-relativa" element={<RelativeStrengthPage />} />
             <Route path="/informes" element={<ReportsPage />} />
+            <Route path="/notas" element={<NotesPage />} />
             <Route path="/strategy-lab" element={<StrategyLabPage />} />
             <Route path="/sistema" element={<AdminPage />} />
-            <Route path="*" element={<Navigate to="/indices" replace />} />
+            <Route path="*" element={<Navigate to="/mercados/indices" replace />} />
           </Routes>
           </Suspense>
         </Shell>

@@ -7,6 +7,7 @@ import { Delta, Segmented } from '../ui'
 import { fmtFromHigh, fmtPp, sortBy, type Sort } from '../../lib/rs'
 import { PctCell, PinButton, SortTh } from './parts'
 import { PricePreview } from './PricePreview'
+import { NoteMark } from '../notes/NoteButton'
 
 type Key = 'name' | `pct:${string}` | `short:${string}` | 'delta' | 'within' | 'excess' | 'dd' | 'ddrs'
 type Band = 'all' | 'leaders' | 'laggards'
@@ -172,12 +173,13 @@ export function MemberTable({
               <Fragment key={m.key}>
               <tr
                 onClick={() => onOpen(m)}
-                className={clsx('cursor-pointer border-t border-line hover:bg-surface-2', m.key === selected && 'bg-accent-soft')}
+                className={clsx('group cursor-pointer border-t border-line hover:bg-surface-2', m.key === selected && 'bg-accent-soft')}
               >
                 <td className="num py-2 pl-4 text-right text-[11px] text-ink-3">{i + 1}</td>
                 <td className="px-2 py-2">
                   <div className="flex max-w-[260px] items-baseline gap-2">
                     <span className="font-semibold text-ink">{m.ticker}</span>
+                    <NoteMark symbolKey={m.key} label={m.ticker} className="self-center" />
                     <span className="truncate text-[11px] text-ink-3" title={m.name}>{m.name}</span>
                   </div>
                 </td>

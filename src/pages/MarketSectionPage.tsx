@@ -1,11 +1,13 @@
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Clock } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import { useInstrumentSeries, usePerformance, useSection, useSeriesMany } from '../lib/api'
 import { DASH, fmtChange, fmtDate, fmtInUnit, fmtLevel, fmtNum, fmtPct } from '../lib/format'
 import type { Change, Group, InstrumentCard, Kind } from '../lib/types'
 import { RangeBar, Sparkline } from '../components/charts/Sparkline'
 import { TimeChart, type PaneSpec } from '../components/charts/TimeChart'
+import { NoteMark, NotesButton } from '../components/notes/NoteButton'
 import { Card, Delta, ErrorState, PageHeader, Pill, Segmented, Skeleton, Warnings } from '../components/ui'
 
 const HORIZONS = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y'] as const
@@ -97,13 +99,14 @@ function GroupTable({
                 key={c.key}
                 onClick={() => onSelect(c.key)}
                 className={clsx(
-                  'cursor-pointer border-t border-line transition-colors',
+                  'group cursor-pointer border-t border-line transition-colors',
                   selected === c.key ? 'bg-accent-soft' : 'hover:bg-surface-2',
                 )}
               >
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-ink">{c.label}</span>
+                    <NoteMark symbolKey={c.key} label={c.label} />
                     {(c.session_in_progress || c.live) && (
                       <span
                         title={
@@ -198,6 +201,7 @@ function FocusChart({ card }: { card: InstrumentCard }) {
           <span className="text-[15px]">{card.label}</span>
           <span className="num text-[15px] font-semibold">{fmtLevel(card.last, card.kind)}</span>
           <Delta value={d1?.value} text={fmtChange(d1, card.kind)} className="text-xs" />
+          <NotesButton symbolKey={card.key} label={card.label} className="self-center" />
         </div>
       }
       subtitle={
@@ -323,7 +327,37 @@ function LevelsPanel({ group }: { group: Group }) {
   )
 }
 
-export function MarketSectionPage({ section }: { section: string }) {
+/** Pestañas de Mercados: la URL lleva el slug y el core la sección. */
+const TABS = [
+  { value: 'indices', label: 'Índices', section: 'indices' },
+  { value: 'materias-primas', label: 'Materias primas', section: 'commodities' },
+  { value: 'divisas-bonos', label: 'Divisas y bonos', section: 'rates_fx' },
+] as const
+type Tab = (typeof TABS)[number]['value']
+
+/** Mercados: índices, materias primas y divisas y bonos comparten vista; cada una es una pestaña. */
+export function MarketSectionPage() {
+  const { tab } = useParams()
+  const navigate = useNavigate()
+  const current = TABS.find((t) => t.value === tab)
+  if (!current) return <Navigate to="/mercados/indices" replace />
+  return (
+    <MarketSection
+      key={current.section}
+      section={current.section}
+      tabs={
+        <Segmented<Tab>
+          label="Mercado"
+          value={current.value}
+          options={TABS.map(({ value, label }) => ({ value, label }))}
+          onChange={(t) => navigate(`/mercados/${t}`)}
+        />
+      }
+    />
+  )
+}
+
+function MarketSection({ section, tabs }: { section: string; tabs: ReactNode }) {
   const q = useSection(section)
   const [selected, setSelected] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<Horizon | null>(null)
@@ -344,13 +378,14 @@ export function MarketSectionPage({ section }: { section: string }) {
 
   return (
     <div>
-      <PageHeader eyebrow="Estudio de mercados" title={q.data?.title ?? ' '} subtitle={q.data?.subtitle}>
+      <PageHeader eyebrow="Estudio de mercados" title="Mercados" subtitle={q.data?.subtitle ?? ' '}>
         {asOf && (
           <span className="text-xs text-ink-3">
             {cards.some((c) => c.live) ? 'Datos a' : 'Último cierre'} {fmtDate(asOf)}
           </span>
         )}
       </PageHeader>
+      <div className="scroll-thin mb-4 max-w-full overflow-x-auto">{tabs}</div>
 
       {q.error ? (
         <ErrorState error={q.error} />

@@ -53,6 +53,11 @@ ruptura) → señal 13-oct. El usuario lo resolvió así (2026-11-25), retirando
   está a la tolerancia del más extremo; zona = centroide ± tolerancia; nada más (sin toques,
   rupturas ni vida: el usuario pidió no sobrediseñar). SPX 2010 en máximos, 40 ses., K=2:
   21-jun + 9-ago. Rectángulo/triángulo como series: más adelante.
+- **Selector de series por secciones** (usuario 2026-11-29): `SeriesKind.group` →
+  `SERIES_GROUPS` (Precio · Indicadores SMA/EMA/RSI/Bollinger · Niveles máx./mín. N sesiones ·
+  Features derivadas ROC/anchura BB/percentil), `<optgroup>` en el front. `extreme` y `zone`
+  con `offered=False`: siguen parseando (una estrategia guardada no se rompe) pero no se ofrecen;
+  volverán dentro de los **patrones técnicos** (doble techo/suelo…).
 
 **Gráfico de precio = velas** (2026-11-25). Un techo/suelo (`overlay.shape == 'zones'`) no se
 pinta como línea: `TimeChart` recibe `pane.zones` y `ZonesPrimitive` (`charts/zonePrimitive.ts`,

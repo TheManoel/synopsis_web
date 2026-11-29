@@ -57,6 +57,8 @@ import type {
   Timeframe,
   VolContext,
   Watchlist,
+  Note,
+  Notes,
 } from './types'
 
 export class ApiError extends Error {
@@ -447,6 +449,31 @@ export function useSaveWatchlist() {
     onSuccess: (data) => qc.setQueryData(WATCHLIST, data),
   })
 }
+
+// ---------------------------------------------------------------- notes
+
+const NOTES = ['notes'] as const
+
+/** Every note (one small YAML in the core): each view picks those of its symbol. */
+export const useNotes = () => useQuery({ queryKey: NOTES, queryFn: () => get<Notes>('/notes'), staleTime: Infinity })
+
+const EMPTY_NOTES: Note[] = []
+
+/** The notes of one symbol, newest first. */
+export function useSymbolNotes(key: string | null | undefined) {
+  const q = useNotes()
+  const notes = q.data && key ? q.data.notes.filter((n) => n.key === key) : EMPTY_NOTES
+  return { ...q, notes }
+}
+
+const useNotesMutation = <V, R>(fn: (v: V) => Promise<R>) => {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: NOTES }) })
+}
+
+export const useAddNote = () => useNotesMutation((v: { key: string; text: string }) => post<Note>('/notes', v))
+export const useUpdateNote = () => useNotesMutation((v: { id: string; text: string }) => put<Note>(`/notes/${enc(v.id)}`, { text: v.text }))
+export const useDeleteNote = () => useNotesMutation((id: string) => del(`/notes/${enc(id)}`))
 
 // ---------------------------------------------------------------- relative strength
 

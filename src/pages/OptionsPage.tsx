@@ -19,6 +19,7 @@ import type { Basis, ExpiryDetail, OptionsSummary, TermPoint, VolContext } from 
 import { TimeChart, type PaneSpec } from '../components/charts/TimeChart'
 import { Legend, LinePlot, StrikeBars, type RefLine } from '../components/charts/xy'
 import { Card, ErrorState, InfoTip, PageHeader, Pill, Segmented, Skeleton, Stat, Warnings } from '../components/ui'
+import { NotesButton } from '../components/notes/NoteButton'
 
 const CALL = 'var(--s1)'
 const PUT = 'var(--s2)'
@@ -605,6 +606,7 @@ export function OptionsPage() {
             {meta.contracts.toLocaleString('es-ES')} contratos · {meta.expiries.length} vencimientos · captura {fmtTime(meta.fetched_at)}
           </span>
         )}
+        <NotesButton symbolKey="^SPX@CBOE" label="S&P 500" />
         <button
           onClick={() => setNonce((n) => n + 1)}
           disabled={q.isFetching}

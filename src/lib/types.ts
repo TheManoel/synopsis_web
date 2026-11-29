@@ -489,6 +489,10 @@ export interface SeriesKind {
   /** null = the scale of the series it is applied to (`of`). */
   scale: Scale | null
   accepts_of: boolean
+  /** The picker's section (a value of `series_groups`). */
+  group: string
+  /** Listed for new series; false = kept only so a saved strategy still reads. */
+  offered: boolean
 }
 
 export interface ConditionOp {
@@ -506,6 +510,8 @@ export interface ConditionOp {
 
 export interface RulesVocabulary {
   series_kinds: SeriesKind[]
+  /** The picker's sections, in order: precio, indicadores, niveles, features derivadas. */
+  series_groups: { value: string; label: string }[]
   conditions: ConditionOp[]
   combinators: { value: Combinator; label: string }[]
   sides: { value: string; label: string }[]
@@ -1081,6 +1087,24 @@ export interface WatchItem {
 
 export interface Watchlist {
   items: WatchItem[]
+  warnings: string[]
+}
+
+/** A note of the user on a symbol: it belongs to the key, wherever it was written. */
+export interface Note {
+  id: string
+  key: string
+  /** Label shown for the symbol (catalogue label or ticker). */
+  ticker: string
+  name: string | null
+  text: string
+  created_at: string
+  updated_at: string
+}
+
+export interface Notes {
+  /** Newest first. */
+  notes: Note[]
   warnings: string[]
 }
 
