@@ -28,7 +28,7 @@ API_ONLY=1 poetry run uvicorn src.applications.signal_lab.web.app:create_app --f
   `RotationMap` RRG en SVG), `strategy/RulesEditor` (editor de reglas del Strategy Lab),
   `rs/` (tablas, mapa de calor, horizontes, historias y comparación de Fuerza relativa),
   `symbols/` (buscador, paleta ⌘K, watchlist, selector de indicadores, `SymbolChart`),
-  `markets/RatesRegime` (régimen de tipos, inflación y riesgo y COT de divisas en Divisas y bonos),
+  `markets/` (`RatesRegime` régimen de tipos, inflación y riesgo y COT; `MacroCharts` series de FRED),
   `notes/` (notas por símbolo: `NotesDrawer` global abierto con `openNotes`, `NotesButton`/`NoteMark`)
 - `src/pages/` — `MarketSectionPage` (índices, materias primas, divisas y bonos),
   `BreadthPage` (NYSE), `GroupsPage` (grupos y rotación, RRG), `OptionsPage` (PoC SPX),
@@ -36,7 +36,7 @@ API_ONLY=1 poetry run uvicorn src.applications.signal_lab.web.app:create_app --f
   `RelativeStrengthPage` (fuerza relativa por universo → sector → industria → valor),
   `NotesPage` (`/notas`, todas las notas), `AdminPage` (`/sistema`: servicios Docker, BD, cargas de Airflow y fuentes externas; `components/admin/`)
 - Backend de este front en el core: `src/applications/synopsis/` (rutas + servicios),
-  `src/core/markets/`, `src/core/options/`, `src/core/relative_strength/` (histórico RS), `src/core/strategy_lab/`, `src/core/operations/` (panel de administración; `config/operations/system.yaml`), `src/core/symbols/` (indicadores,
+  `src/core/markets/`, `src/core/macro/` (series FRED), `src/core/options/`, `src/core/relative_strength/` (histórico RS), `src/core/strategy_lab/`, `src/core/operations/` (panel de administración; `config/operations/system.yaml`), `src/core/symbols/` (indicadores,
   fuerza relativa, búsqueda, watchlist), `config/markets/catalog.yaml`,
   `config/markets/rotation.yaml` (universos de grupos), `config/strategy_lab/*.yaml` (plantillas;
   `user/` = estrategias guardadas desde el editor), `config/synopsis/user/watchlist.yaml` (watchlist)

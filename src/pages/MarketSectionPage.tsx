@@ -9,6 +9,7 @@ import { RangeBar, Sparkline } from '../components/charts/Sparkline'
 import { TimeChart, type PaneSpec } from '../components/charts/TimeChart'
 import { NoteMark, NotesButton } from '../components/notes/NoteButton'
 import { CurveRegimeCard, FxPositioningCard, RegimeBoard, StockBondCard } from '../components/markets/RatesRegime'
+import { CreditConditionsCard, DecompositionCard, ExpectationsCard, RealizedInflationCard } from '../components/markets/MacroCharts'
 import { Card, Delta, ErrorState, PageHeader, Pill, Segmented, Skeleton, Warnings } from '../components/ui'
 
 const HORIZONS = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y'] as const
@@ -420,10 +421,20 @@ function MarketSection({ section, tabs }: { section: string; tabs: ReactNode }) 
             {side}
           </div>
           {isRates && (
-            <div className="grid gap-4 xl:grid-cols-2">
-              <StockBondCard />
-              <CurveRegimeCard />
-            </div>
+            <>
+              <div className="grid gap-4 xl:grid-cols-2">
+                <DecompositionCard />
+                <ExpectationsCard />
+              </div>
+              <div className="grid gap-4 xl:grid-cols-2">
+                <RealizedInflationCard />
+                <StockBondCard />
+              </div>
+              <div className="grid gap-4 xl:grid-cols-2">
+                <CurveRegimeCard />
+                <CreditConditionsCard />
+              </div>
+            </>
           )}
           {q.data.groups.map((g) => (
             <GroupTable key={g.code} group={g} selected={focus.key} onSelect={setSelected} sortBy={sortBy} onSort={setSortBy} />

@@ -1,11 +1,11 @@
 import clsx from 'clsx'
 import { ArrowRight, Clock, Pause, Play, RotateCcw, Zap } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { RotationMap, type MapGroup } from '../components/charts/RotationMap'
 import { TimeChart, type PaneSpec } from '../components/charts/TimeChart'
 import { Card, Delta, ErrorState, InfoTip, PageHeader, Pill, Segmented, Skeleton, Warnings } from '../components/ui'
-import { useInstrumentSeries, useParticipation, useRelativeLine, useRotationBoard, useRotationUniverses } from '../lib/api'
+import { useGroupComposition, useInstrumentSeries, useRelativeLine, useRotationBoard, useRotationUniverses } from '../lib/api'
 import { DASH, fmtDate, fmtLevel, fmtNum, fmtPct, fmtShortDate, fmtSigned } from '../lib/format'
 import {
   QUADRANT_COLOR,
@@ -17,7 +17,9 @@ import {
   barUnitShort,
   headingLabel,
 } from '../lib/rotation'
-import type { ParticipationLens, Quadrant, RotationBoard, RotationGroup, Timeframe } from '../lib/types'
+import type { CompositionHorizon, Constituent, Quadrant, RotationBoard, RotationGroup, Timeframe } from '../lib/types'
+import { sortBy, type Sort } from '../lib/rs'
+import { SortTh } from '../components/rs/parts'
 import { NoteMark, NotesButton } from '../components/notes/NoteButton'
 
 const SHORT_TITLE: Record<string, string> = {
@@ -557,100 +559,148 @@ function EventsCard({ board, selected }: { board: RotationBoard; selected: Rotat
   )
 }
 
-// ---------------------------------------------------------------- participation
+// ---------------------------------------------------------------- composition
 
-const LENSES: { value: ParticipationLens; label: string }[] = [
-  { value: 'rs_1m', label: '1M' },
-  { value: 'rs_3m', label: '3M' },
-  { value: 'rs_12m', label: '12M' },
-]
+const COMP_HORIZONS: { value: CompositionHorizon; label: string }[] = (['1W', '1M', '3M', '6M', '1Y'] as const).map((h) => ({ value: h, label: h }))
+type CompKey = 'weight' | 'return' | 'vs' | 'contribution'
+const COMP_GET: Record<CompKey, (c: Constituent) => number | null> = {
+  weight: (c) => c.weight_pct,
+  return: (c) => c.return_pct,
+  vs: (c) => c.vs_group_pp,
+  contribution: (c) => c.contribution_pp,
+}
 
-function ParticipationCard({ code, selected, onSelect }: { code: string; selected: string | null; onSelect: (s: string) => void }) {
-  const [lens, setLens] = useState<ParticipationLens>('rs_3m')
-  const q = useParticipation(code, lens, true)
+function Stat({ label, value, note, title }: { label: string; value: ReactNode; note?: ReactNode; title?: string }) {
+  return (
+    <div className="min-w-0 rounded-lg bg-surface-2 px-3 py-2.5" title={title}>
+      <div className="text-[11px] text-ink-3">{label}</div>
+      <div className="num mt-0.5 text-[17px] font-semibold leading-tight tracking-tight text-ink">{value}</div>
+      {note && <div className="mt-0.5 text-[11px] text-ink-3">{note}</div>}
+    </div>
+  )
+}
+
+function CompositionCard({ code, group }: { code: string; group: RotationGroup }) {
+  const [horizon, setHorizon] = useState<CompositionHorizon>('1M')
+  const [sort, setSort] = useState<Sort<CompKey>>({ key: 'weight', dir: 'desc' })
+  const q = useGroupComposition(code, group.symbol, horizon)
   const d = q.data
+  const rows = useMemo(() => (d ? sortBy(d.members, COMP_GET[sort.key], sort.dir) : []), [d, sort])
+  const maxContribution = useMemo(
+    () => Math.max(1e-9, ...(d?.members ?? []).map((c) => Math.abs(c.contribution_pp ?? 0))),
+    [d],
+  )
+  const maxWeight = d?.members[0]?.weight_pct ?? 1
+  const fund = d?.fund_key.split('@')[0] ?? group.symbol
 
   return (
     <Card
       title={
         <span className="inline-flex items-center gap-1.5">
-          Participación interna
-          <InfoTip text="Cuántos componentes de cada grupo están entre los fuertes o los débiles del índice. Distingue un grupo que sube con todos sus valores de uno que sube por unos pocos." />
+          Composición interna · {group.label}
+          <InfoTip text="Los valores que forman el ETF del grupo, con su peso declarado, lo que hicieron en la ventana y cuánto del movimiento del ETF explican. Distingue un grupo que se mueve con todos sus valores de uno que se mueve por unos pocos." />
         </span>
       }
       subtitle={
         d
-          ? `Componentes del ${d.universe} por ${d.scope === 'sector' ? 'sector' : 'industria'} · líderes: percentil de fuerza relativa ≥ ${d.leader_percentile}, rezagados: ≤ ${d.laggard_percentile} · ${d.lens_label} al ${fmtDate(d.bar_date)}`
-          : 'Componentes del índice por grupo'
+          ? `Posiciones de ${fund}${d.holdings_as_of ? ` al ${fmtDate(d.holdings_as_of)}` : ''} · ${d.n_members} valores, ${fmtNum(d.coverage_pct, 0)}% del peso${
+              d.window_start ? ` · del ${fmtDate(d.window_start)} al ${fmtDate(d.window_end)}` : ''
+            }`
+          : `Posiciones de ${group.symbol}`
       }
-      actions={<Segmented size="sm" label="Horizonte de la fuerza relativa" value={lens} options={LENSES} onChange={setLens} />}
+      actions={<Segmented size="sm" label="Ventana" value={horizon} options={COMP_HORIZONS} onChange={setHorizon} />}
       bodyClassName="px-0 pb-3 pt-2"
     >
       {q.error ? (
         <div className="px-4"><ErrorState error={q.error} /></div>
       ) : !d ? (
         <div className="space-y-3 px-4">
-          <p className="flex items-center gap-2 text-xs text-ink-3">
-            <Clock size={13} aria-hidden /> Calculando la fuerza relativa de cada componente. La primera vez puede tardar alrededor de un minuto.
-          </p>
+          <Skeleton className="h-[64px]" />
           <Skeleton className="h-[260px]" />
         </div>
       ) : (
         <div className={clsx(q.isPlaceholderData && 'is-stale')}>
-          <div className="scroll-thin max-h-[520px] overflow-auto">
-            <table className="w-full min-w-[760px] text-[13px]">
-              <thead className="sticky top-0 bg-surface">
-                <tr className="text-[11px] text-ink-3">
-                  <th className="px-4 py-2 text-left font-medium">Grupo</th>
-                  <th className="px-2 py-2 text-right font-medium">Valores</th>
-                  <th className="px-2 py-2 text-right font-medium">Rezagados</th>
-                  <th className="w-[34%] px-3 py-2 text-center font-medium">
-                    <span className="inline-flex items-center gap-3">
-                      <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-down" />rezagados</span>
-                      <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-up" />líderes</span>
-                    </span>
-                  </th>
-                  <th className="px-2 py-2 text-left font-medium">Líderes</th>
-                  <th className="px-2 py-2 text-right font-medium" title="Líderes menos rezagados, en puntos porcentuales">Neto</th>
-                  <th className="px-4 py-2 text-right font-medium" title={`Cambio del percentil medio en ${d.delta_bars} sesiones`}>Δ percentil</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.rows.map((r) => (
-                  <tr
-                    key={r.code}
-                    onClick={() => r.symbol && onSelect(r.symbol)}
-                    className={clsx(
-                      'border-t border-line',
-                      r.symbol && 'cursor-pointer hover:bg-surface-2',
-                      r.symbol && r.symbol === selected && 'bg-accent-soft',
-                    )}
-                  >
-                    <td className="px-4 py-2">
-                      <span className="font-medium text-ink">{r.name}</span>
-                      {r.symbol && <span className="ml-2 text-[11px] text-ink-3">{r.symbol}</span>}
-                    </td>
-                    <td className={clsx('num px-2 py-2 text-right', r.n_members < 5 ? 'text-warn' : 'text-ink-2')} title={r.n_members < 5 ? 'Menos de 5 valores: el porcentaje se mueve a saltos' : undefined}>
-                      {r.n_members}
-                    </td>
-                    <td className="num px-2 py-2 text-right text-ink-2">{fmtNum(r.pct_laggards, 0)}%</td>
-                    <td className="px-3 py-2">
-                      <div className="relative h-3">
-                        <div className="absolute inset-y-0 left-1/2 w-px" style={{ background: 'var(--axis)' }} />
-                        <div className="absolute inset-y-0 rounded-l-[3px] bg-down" style={{ right: '50%', width: `${r.pct_laggards / 2}%`, marginRight: 1 }} />
-                        <div className="absolute inset-y-0 rounded-r-[3px] bg-up" style={{ left: '50%', width: `${r.pct_leaders / 2}%`, marginLeft: 1 }} />
-                      </div>
-                    </td>
-                    <td className="num px-2 py-2 text-left text-ink-2">{fmtNum(r.pct_leaders, 0)}%</td>
-                    <td className="num px-2 py-2 text-right font-medium text-ink">{fmtSigned(r.net_participation, 0, ' pp')}</td>
-                    <td className="px-4 py-2 text-right">
-                      <Delta value={r.mean_delta} text={fmtSigned(r.mean_delta, 1)} className="text-xs" />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid grid-cols-2 gap-2 px-4 pb-3 lg:grid-cols-4">
+            <Stat
+              label={`${fund} en ${d.horizon}`}
+              value={<span className={clsx((d.group_return_pct ?? 0) > 0 ? 'text-up' : (d.group_return_pct ?? 0) < 0 && 'text-down')}>{fmtPct(d.group_return_pct, 1)}</span>}
+              note={d.explained_pp != null ? `${fmtPp(d.explained_pp)} explicados por sus valores` : undefined}
+              title="El retorno del propio ETF y la suma de peso × retorno de los valores con datos. La diferencia es el peso sin datos, la deriva de pesos desde el informe y, si la hay, la divisa."
+            />
+            <Stat
+              label="Baten al ETF"
+              value={d.n_beating != null ? `${d.n_beating} de ${d.n_priced}` : DASH}
+              note={d.weight_beating_pct != null ? `${fmtNum(d.weight_beating_pct, 0)}% del peso con precio` : undefined}
+              title="Valores con mejor retorno que el ETF en la ventana. Muchos valores pero poco peso: el grupo depende de sus pesos pesados."
+            />
+            <Stat label="Suben" value={`${d.n_up} de ${d.n_priced}`} note="retorno positivo en la ventana" />
+            <Stat
+              label="Concentración"
+              value={`${fmtNum(d.top_weight_pct, 0)}%`}
+              note={`en los ${d.top_n} mayores${d.effective_n != null ? ` · ≈ ${fmtNum(d.effective_n, 0)} valores iguales` : ''}`}
+              title="Peso de los mayores valores y número de valores equiponderados que darían la misma concentración (1 / Σ peso²)."
+            />
           </div>
+          {d.members.length > 0 && (
+            <div className="scroll-thin max-h-[520px] overflow-auto">
+              <table className="w-full min-w-[820px] text-[13px]">
+                <thead className="sticky top-0 bg-surface">
+                  <tr className="text-[11px] text-ink-3">
+                    <th className="px-4 py-2 text-left font-medium">Valor</th>
+                    <th className="px-2 py-2 text-left font-medium">Industria</th>
+                    <SortTh k="weight" sort={sort} onSort={setSort} title="Peso en el ETF según su último informe">Peso</SortTh>
+                    <SortTh k="return" sort={sort} onSort={setSort}>Retorno</SortTh>
+                    <SortTh k="vs" sort={sort} onSort={setSort} title={`Retorno del valor menos el de ${fund}, en puntos porcentuales`}>vs {fund}</SortTh>
+                    <SortTh k="contribution" sort={sort} onSort={setSort} align="center" className="w-[26%] px-4" title="Peso × retorno: puntos del retorno del ETF que aporta el valor">
+                      Contribución
+                    </SortTh>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((c) => (
+                    <tr key={c.key} className="border-t border-line">
+                      <td className="max-w-[260px] px-4 py-2">
+                        <Link to={`/simbolos/${encodeURIComponent(c.key)}`} className="block truncate hover:text-accent" title={c.name ?? c.ticker}>
+                          <span className="font-medium text-ink">{c.name ?? c.ticker}</span>
+                          <span className="ml-2 text-[11px] text-ink-3">{c.ticker}</span>
+                        </Link>
+                      </td>
+                      <td className="max-w-[200px] truncate px-2 py-2 text-xs text-ink-2" title={c.industry ?? undefined}>{c.industry ?? DASH}</td>
+                      <td className="px-2 py-2">
+                        <div className="flex items-center justify-end gap-2">
+                          <div className="h-1.5 w-14 rounded-full bg-surface-3" aria-hidden>
+                            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (c.weight_pct / maxWeight) * 100)}%` }} />
+                          </div>
+                          <span className="num w-12 text-right text-ink-2">{fmtNum(c.weight_pct, 1)}%</span>
+                        </div>
+                      </td>
+                      <td className="num px-2 py-2 text-right" style={{ background: heat(c.return_pct, 20) }}>{fmtPct(c.return_pct, 1)}</td>
+                      <td className="num px-2 py-2 text-right" style={{ background: heat(c.vs_group_pp, 15) }}>{fmtPp(c.vs_group_pp)}</td>
+                      <td className="px-4 py-2">
+                        {c.contribution_pp == null ? (
+                          <span className="block text-center text-ink-3">{DASH}</span>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <div className="relative h-3 flex-1">
+                              <div className="absolute inset-y-0 left-1/2 w-px" style={{ background: 'var(--axis)' }} />
+                              <div
+                                className={clsx('absolute inset-y-0', c.contribution_pp < 0 ? 'rounded-l-[3px] bg-down' : 'rounded-r-[3px] bg-up')}
+                                style={{
+                                  [c.contribution_pp < 0 ? 'right' : 'left']: '50%',
+                                  width: `${(Math.abs(c.contribution_pp) / maxContribution) * 50}%`,
+                                }}
+                              />
+                            </div>
+                            <span className="num w-16 text-right text-xs text-ink-2">{fmtSigned(c.contribution_pp, 2, ' pp')}</span>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           <div className="px-4">
             <Warnings items={d.warnings} className="mt-3" />
           </div>
@@ -738,7 +788,7 @@ export function GroupsPage() {
             {group && <GroupChart key={group.key} board={board} group={group} />}
             <EventsCard board={board} selected={group} />
           </div>
-          {meta?.has_participation && <ParticipationCard code={code} selected={group?.symbol ?? null} onSelect={setPicked} />}
+          {group && <CompositionCard code={code} group={group} />}
           <p className="text-[11px] leading-relaxed text-ink-3">
             {board.peer_note} El exceso de la tabla se mide frente al {board.benchmark_label}: los dos marcos pueden discrepar
             (en un mercado alcista todos los grupos pueden batir al índice mientras la mitad pierde frente al resto).

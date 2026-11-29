@@ -19,7 +19,10 @@ import type {
   BacktestRequest,
   Basis,
   BreadthBoard,
+  CompositionHorizon,
   CotPositioning,
+  GroupComposition,
+  RatesMacro,
   RatesRegime,
   Diagnosis,
   DiagnoseRequest,
@@ -29,8 +32,6 @@ import type {
   InstrumentSeries,
   OiChanges,
   OptionsSummary,
-  Participation,
-  ParticipationLens,
   Performance,
   RelativeLine,
   RotationBoard,
@@ -120,6 +121,13 @@ export const useRatesRegime = (bars: number) =>
   useQuery({
     queryKey: ['rates', 'regime', bars],
     queryFn: () => get<RatesRegime>(`/markets/rates/regime?bars=${bars}`),
+    placeholderData: keepPreviousData,
+  })
+
+export const useRatesMacro = (bars: number) =>
+  useQuery({
+    queryKey: ['rates', 'macro', bars],
+    queryFn: () => get<RatesMacro>(`/markets/rates/macro?bars=${bars}`),
     placeholderData: keepPreviousData,
   })
 
@@ -220,15 +228,14 @@ export const useRelativeLine = (code: string, symbol: string | null, bars: numbe
     placeholderData: keepPreviousData,
   })
 
-/** The components' RS panel: slow when cold (~1 min), cached by the core afterwards. */
-export const useParticipation = (code: string, lens: ParticipationLens, enabled: boolean) =>
+/** The selected group's ETF holdings over a window (cached by the core 15 min). */
+export const useGroupComposition = (code: string, symbol: string | null, horizon: CompositionHorizon) =>
   useQuery({
-    queryKey: ['groups', code, 'participation', lens],
-    queryFn: () => get<Participation>(`/groups/${code}/participation?lens=${lens}`),
-    enabled,
+    queryKey: ['groups', code, 'composition', symbol, horizon],
+    queryFn: () => get<GroupComposition>(`/groups/${code}/composition/${enc(symbol!)}?horizon=${horizon}`),
+    enabled: !!symbol,
     placeholderData: keepPreviousData,
     staleTime: 15 * 60_000,
-    retry: 0,
   })
 
 export const useStrategyLabCatalog = () =>

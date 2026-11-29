@@ -85,6 +85,9 @@ const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-di
 const asDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso)
 
 export const fmtDate = (iso: string | null | undefined) => (iso ? dateFmt.format(asDate(iso)) : DASH)
+const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'short', year: 'numeric' })
+/** «oct 2026»: a monthly observation. */
+export const fmtMonth = (iso: string | null | undefined) => (iso ? monthFmt.format(asDate(iso)) : DASH)
 export const fmtShortDate = (iso: string | null | undefined) => (iso ? shortDate.format(asDate(iso)) : DASH)
 export const fmtTime = (iso: string | null | undefined) => (iso ? timeFmt.format(new Date(iso)) : DASH)
 

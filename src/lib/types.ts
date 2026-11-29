@@ -134,6 +134,8 @@ export type RegimeTone = 'risk_on' | 'risk_off' | 'inflation' | 'disinflation' |
 
 export interface RegimeAxis {
   code: string
+  /** Block of the board (a code of `RatesRegime.groups`). */
+  group: string
   label: string
   state: string
   state_label: string
@@ -173,6 +175,7 @@ export interface CurvePoint {
 export interface RatesRegime {
   as_of: string | null
   summary: string
+  groups: { code: string; label: string }[]
   axes: RegimeAxis[]
   curve_short_label: string
   curve_long_label: string
@@ -184,6 +187,47 @@ export interface RatesRegime {
   stock_bond: LinePoint[]
   corr_window: number
   corr_zone: number
+  warnings: string[]
+}
+
+/** 10-year nominal = real + breakeven and their quarterly changes (bp). */
+export interface Decomposition {
+  as_of: string | null
+  nominal: number | null
+  real: number | null
+  breakeven: number | null
+  d_nominal: number | null
+  d_real: number | null
+  d_breakeven: number | null
+  reading: string
+}
+
+/** Macro series of the rates panel (FRED), by observation date; % unless noted. */
+export interface RatesMacro {
+  decomposition: Decomposition
+  nominal_10y: LinePoint[]
+  real_10y: LinePoint[]
+  breakeven_10y: LinePoint[]
+  breakeven_5y: LinePoint[]
+  inflation_5y5y: LinePoint[]
+  anchor_low: number
+  anchor_high: number
+  fed_target: number
+  cpi_yoy: LinePoint[]
+  core_cpi_yoy: LinePoint[]
+  core_cpi_3m: LinePoint[]
+  core_pce_yoy: LinePoint[]
+  fed_funds: LinePoint[]
+  fed_funds_last: number | null
+  core_pce_last: number | null
+  core_pce_month: string | null
+  /** Fed funds − core PCE y/y. */
+  real_policy_rate: number | null
+  /** bp */
+  hy_oas: LinePoint[]
+  ig_oas: LinePoint[]
+  nfci: LinePoint[]
+  as_of: Record<string, string>
   warnings: string[]
 }
 
@@ -405,7 +449,6 @@ export interface RotationUniverseRef {
   title: string
   subtitle: string
   benchmark_label: string
-  has_participation: boolean
 }
 
 export interface TrailPoint {
@@ -486,31 +529,45 @@ export interface RotationBoard {
   warnings: string[]
 }
 
-export interface ParticipationRow {
-  code: string
-  name: string
-  symbol: string | null
-  n_members: number
-  mean_percentile: number
-  pct_leaders: number
-  pct_laggards: number
-  net_participation: number
-  mean_delta: number | null
+export interface Constituent {
+  /** TICKER@MIC, for /simbolos/{key}. */
+  key: string
+  ticker: string
+  name: string | null
+  industry: string | null
+  /** Share of the group's ETF as filed, in %. */
+  weight_pct: number
+  return_pct: number | null
+  /** weight × return, pp of the ETF's return. */
+  contribution_pp: number | null
+  /** return − the ETF's own return, pp. */
+  vs_group_pp: number | null
 }
 
-export type ParticipationLens = 'rs_1m' | 'rs_3m' | 'rs_12m'
+export type CompositionHorizon = '1W' | '1M' | '3M' | '6M' | '1Y'
 
-export interface Participation {
+export interface GroupComposition {
   code: string
-  universe: string
-  scope: string
-  lens_key: ParticipationLens
-  lens_label: string
-  bar_date: string
-  delta_bars: number
-  leader_percentile: number
-  laggard_percentile: number
-  rows: ParticipationRow[]
+  symbol: string
+  label: string
+  fund_key: string
+  holdings_as_of: string | null
+  horizon: CompositionHorizon
+  window_start: string | null
+  window_end: string | null
+  n_members: number
+  coverage_pct: number
+  weight_priced_pct: number
+  group_return_pct: number | null
+  explained_pp: number | null
+  top_n: number
+  top_weight_pct: number
+  effective_n: number | null
+  n_priced: number
+  n_beating: number | null
+  weight_beating_pct: number | null
+  n_up: number
+  members: Constituent[]
   warnings: string[]
 }
 

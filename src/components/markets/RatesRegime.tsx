@@ -29,7 +29,7 @@ const TONE_LABEL: Record<RegimeTone, string> = {
 
 function PercentileBar({ value, bars }: { value: number | null; bars: number }) {
   if (value == null) return null
-  const years = bars >= 1260 ? '5 años' : `${bars} sesiones`
+  const years = bars >= 1260 ? '5 años' : `${bars} observaciones`
   return (
     <div className="mt-2" title={`Percentil ${fmtNum(value, 0)} de ${years}: ${fmtNum(value, 0)} % de las sesiones estuvo por debajo o igual`}>
       <div className="relative h-1 rounded-full bg-surface-3">
@@ -85,11 +85,21 @@ export function RegimeBoard({ onSelect }: { onSelect?: (key: string) => void }) 
         <Skeleton className="h-[220px]" />
       ) : (
         <>
-          <p className="mb-3 text-sm text-ink">{q.data.summary}</p>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {q.data.axes.map((a) => (
-              <AxisTile key={a.code} axis={a} onSelect={onSelect} />
-            ))}
+          <p className="mb-4 text-sm text-ink">{q.data.summary}</p>
+          <div className="space-y-4">
+            {q.data.groups.map((g) => {
+              const axes = q.data!.axes.filter((a) => a.group === g.code)
+              return axes.length ? (
+                <div key={g.code}>
+                  <div className="eyebrow mb-2">{g.label}</div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {axes.map((a) => (
+                      <AxisTile key={a.code} axis={a} onSelect={onSelect} />
+                    ))}
+                  </div>
+                </div>
+              ) : null
+            })}
           </div>
           <Warnings items={q.data.warnings} className="mt-3" />
         </>
