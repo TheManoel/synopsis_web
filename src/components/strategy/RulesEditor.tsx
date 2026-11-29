@@ -383,6 +383,25 @@ function ConditionRow({
           ses.
         </label>
       )}
+      {op && (
+        <label
+          className="flex items-center gap-1.5 text-[11px] text-ink-3"
+          title="Basta con que se haya cumplido en alguna de las últimas M sesiones, la actual incluida (1 = en la sesión actual). Con 200: «la pendiente fue negativa en algún momento de las últimas 200 sesiones»."
+        >
+          en alguna de las últimas
+          <input
+            type="number"
+            step={1}
+            min={1}
+            max={ctx.vocab.max_within}
+            className={clsx(numCtl, 'w-[56px]')}
+            aria-label="En alguna de las últimas sesiones"
+            value={String(c.within ?? 1)}
+            onChange={(e) => onChange({ ...c, within: asNumber(e.target.value) })}
+          />
+          ses.
+        </label>
+      )}
       {op && <InfoTip text={op.hint} />}
       <button
         type="button"

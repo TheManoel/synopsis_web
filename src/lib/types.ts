@@ -671,6 +671,8 @@ export interface RulesVocabulary {
   max_bars: number
   max_pct: number
   /** Where a strategy written from scratch starts (rules the core accepts). */
+  /** The longest «en alguna de las últimas M sesiones» of a condition. */
+  max_within: number
   starter: Composition
 }
 
@@ -696,6 +698,8 @@ export interface RuleCondition {
   params?: Record<string, ParamValue>
 }
 
+  /** It held on at least one of the last M sessions, the current one included (1 = today). */
+  within?: number | string
 export interface RuleGroup {
   combinator: Combinator
   conditions: (RuleCondition | RuleGroup)[]
