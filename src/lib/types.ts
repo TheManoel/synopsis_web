@@ -552,6 +552,8 @@ export interface GroupComposition {
   label: string
   fund_key: string
   holdings_as_of: string | null
+  source_url: string | null
+  other_positions: { name: string; identifier: string | null; weight_pct: number | null }[]
   horizon: CompositionHorizon
   window_start: string | null
   window_end: string | null
@@ -669,10 +671,10 @@ export interface RulesVocabulary {
   max_conditions: number
   max_depth: number
   max_bars: number
-  max_pct: number
-  /** Where a strategy written from scratch starts (rules the core accepts). */
   /** The longest «en alguna de las últimas M sesiones» of a condition. */
   max_within: number
+  max_pct: number
+  /** Where a strategy written from scratch starts (rules the core accepts). */
   starter: Composition
 }
 
@@ -696,10 +698,10 @@ export interface RuleCondition {
   bars?: number | string
   /** The op's own knobs (only ops that have them). */
   params?: Record<string, ParamValue>
-}
-
   /** It held on at least one of the last M sessions, the current one included (1 = today). */
   within?: number | string
+}
+
 export interface RuleGroup {
   combinator: Combinator
   conditions: (RuleCondition | RuleGroup)[]
@@ -1000,10 +1002,10 @@ export interface UniverseCoverage {
   evaluated: number
   no_bars: number
   not_warm: number
-  traded: number
-  entry_signals: number
   /** Not evaluated: the reference index (relative strength) cannot go on their calendar. */
   no_reference: number
+  traded: number
+  entry_signals: number
   not_member_signals: number
   ended_with_data: number
 }

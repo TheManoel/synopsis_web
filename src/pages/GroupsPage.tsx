@@ -603,7 +603,7 @@ function CompositionCard({ code, group }: { code: string; group: RotationGroup }
       }
       subtitle={
         d
-          ? `Posiciones de ${fund}${d.holdings_as_of ? ` al ${fmtDate(d.holdings_as_of)}` : ''} · ${d.n_members} valores, ${fmtNum(d.coverage_pct, 0)}% del peso${
+          ? `Posiciones de ${fund}${d.holdings_as_of ? ` al ${fmtDate(d.holdings_as_of)}` : ''} · ${d.n_members} valores enlazados, ${fmtNum(d.coverage_pct, 2)}% del peso${
               d.window_start ? ` · del ${fmtDate(d.window_start)} al ${fmtDate(d.window_end)}` : ''
             }`
           : `Posiciones de ${group.symbol}`
@@ -702,6 +702,21 @@ function CompositionCard({ code, group }: { code: string; group: RotationGroup }
             </div>
           )}
           <div className="px-4">
+            {!!d.other_positions?.length && (
+              <details className="mt-3 text-xs text-ink-2">
+                <summary className="cursor-pointer">Otras posiciones del informe ({d.other_positions.length})</summary>
+                <ul className="mt-2 max-h-56 overflow-auto">
+                  {d.other_positions.map((p, i) => (
+                    <li key={i} className="flex justify-between gap-3 py-1">
+                      <span>{p.name} <small>{p.identifier}</small></span>
+                      <span>{p.weight_pct == null ? DASH : `${fmtNum(p.weight_pct, 3)}%`}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {d.source_url && <a className="mt-2 inline-block text-xs text-accent" href={d.source_url}
+              target="_blank" rel="noreferrer">Consultar cartera publicada</a>}
             <Warnings items={d.warnings} className="mt-3" />
           </div>
         </div>
