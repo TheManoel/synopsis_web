@@ -137,7 +137,7 @@ function PortfolioCard({ r }: { r: UniverseBacktest }) {
         <Row
           label="Valores"
           value={`${int(c.traded)} con operaciones de ${int(c.listed)}`}
-          hint={`Miembros en algún momento del periodo: ${c.listed}. Evaluados: ${c.evaluated}. Sin sesiones en el periodo: ${c.no_bars}. Sin histórico para el calentamiento: ${c.not_warm}.`}
+          hint={`Miembros en algún momento del periodo: ${c.listed}. Evaluados: ${c.evaluated}. Sin sesiones en el periodo: ${c.no_bars}. Sin histórico para el calentamiento: ${c.not_warm}. Sin el índice de la fuerza relativa en su calendario: ${c.no_reference}.`}
         />
         <Row
           label="Señales de entrada"
@@ -258,7 +258,7 @@ const SORTS: Record<SortKey, (s: UniverseSymbol) => number | string | null> = {
   pf: (s) => s.stats.profit_factor,
 }
 const PAGE = 200
-const STATUS: Record<UniverseSymbol['status'], string> = { ok: '', no_bars: 'sin sesiones', not_warm: 'sin calentamiento' }
+const STATUS: Record<UniverseSymbol['status'], string> = { ok: '', no_bars: 'sin sesiones', not_warm: 'sin calentamiento', no_reference: 'sin índice de referencia' }
 
 function SymbolsCard({ r, onOpen }: { r: UniverseBacktest; onOpen: (s: UniverseSymbol) => void }) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'compounded', desc: true })

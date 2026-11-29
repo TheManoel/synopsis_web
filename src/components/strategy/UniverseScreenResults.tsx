@@ -85,7 +85,7 @@ export function UniverseScreenResults({ r, stale, onOpenSymbol }: { r: UniverseS
         {[
           { label: 'Con señal', value: fmtNum(c.hits, 0), hint: r.lookback === 1 ? 'La regla de entrada se cumple en la última sesión.' : `La regla de entrada se cumplió en alguna de las últimas ${r.lookback} sesiones.` },
           { label: 'Señal nueva', value: fmtNum(fresh, 0), hint: 'Racha de 1: la regla no se cumplía la sesión anterior.' },
-          { label: 'Valores leídos', value: `${fmtNum(c.evaluated, 0)} de ${fmtNum(c.listed, 0)}`, hint: `Miembros hoy: ${c.listed}. Datos parados: ${c.stale}. Sin histórico suficiente: ${c.not_warm}. Sin precios: ${c.no_bars}.` },
+          { label: 'Valores leídos', value: `${fmtNum(c.evaluated, 0)} de ${fmtNum(c.listed, 0)}`, hint: `Miembros hoy: ${c.listed}. Datos parados: ${c.stale}. Sin histórico suficiente: ${c.not_warm}. Sin precios: ${c.no_bars}. Sin el índice de la fuerza relativa en su calendario: ${c.no_reference}.` },
           { label: 'Con sesión provisional', value: fmtNum(c.provisional, 0), hint: 'Valores cuya última sesión es de Yahoo y aún no está en la base: con el mercado abierto, su señal puede cambiar al cierre.' },
         ].map((k) => (
           <div key={k.label} className="card px-4 py-3">

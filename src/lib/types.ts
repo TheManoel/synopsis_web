@@ -988,7 +988,7 @@ export interface UniverseSymbol {
   name: string
   sector: string
   industry: string
-  status: 'ok' | 'no_bars' | 'not_warm'
+  status: 'ok' | 'no_bars' | 'not_warm' | 'no_reference'
   stats: TradeStats
   compounded_return_pct: number | null
   entry_signals: number
@@ -1002,6 +1002,8 @@ export interface UniverseCoverage {
   not_warm: number
   traded: number
   entry_signals: number
+  /** Not evaluated: the reference index (relative strength) cannot go on their calendar. */
+  no_reference: number
   not_member_signals: number
   ended_with_data: number
 }
@@ -1111,7 +1113,7 @@ export interface UniverseScreen {
   lookback: number
   live: boolean
   series: ScreenSeries[]
-  coverage: { listed: number; evaluated: number; no_bars: number; not_warm: number; stale: number; provisional: number; hits: number }
+  coverage: { listed: number; evaluated: number; no_bars: number; not_warm: number; no_reference: number; stale: number; provisional: number; hits: number }
   hits: ScreenHit[]
   conventions: string[]
   warnings: string[]
