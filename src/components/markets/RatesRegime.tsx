@@ -86,7 +86,7 @@ export function RegimeBoard({ onSelect }: { onSelect?: (key: string) => void }) 
       ) : (
         <>
           <p className="mb-3 text-sm text-ink">{q.data.summary}</p>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {q.data.axes.map((a) => (
               <AxisTile key={a.code} axis={a} onSelect={onSelect} />
             ))}
@@ -279,7 +279,7 @@ export function FxPositioningCard() {
     <Card
       title={
         <span className="flex items-center gap-1.5">
-          Posicionamiento COT en divisas
+          Posicionamiento COT: divisas y Tesoro
           <InfoTip text="Informe semanal de la CFTC (futuros). Especuladores = no comerciales (fondos), en % del interés abierto. Un extremo (percentil ≥ 90 o ≤ 10 en 3 años) indica una apuesta saturada: es contexto, no una señal de giro por sí sola. Cada informe cuenta desde el día siguiente a su publicación." />
         </span>
       }
@@ -314,6 +314,17 @@ export function FxPositioningCard() {
               <tbody>
                 {d.basket && <PositionRow p={d.basket} strong />}
                 {d.rows.map((p) => (
+                  <PositionRow key={p.code} p={p} />
+                ))}
+                {d.treasury_rows.length > 0 && (
+                  <tr className="border-t border-line-strong">
+                    <td colSpan={7} className="px-4 pb-1.5 pt-4 text-[11px] text-ink-3">
+                      <span className="font-medium text-ink-2">Futuros del Tesoro.</span> En este informe los especuladores incluyen la pata corta del
+                      basis trade de los fondos apalancados: su neto corto es estructural. Léelo por percentil y cambios, no por el signo.
+                    </td>
+                  </tr>
+                )}
+                {d.treasury_rows.map((p) => (
                   <PositionRow key={p.code} p={p} />
                 ))}
               </tbody>

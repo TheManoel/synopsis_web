@@ -213,6 +213,8 @@ export interface CotPositioning {
   rows: CotPosition[]
   /** Every currency weighted by USD notional: positive = specs long USD. */
   basket: CotPosition | null
+  /** Treasury futures by tenor: positive = specs long bonds. */
+  treasury_rows: CotPosition[]
   warnings: string[]
 }
 
