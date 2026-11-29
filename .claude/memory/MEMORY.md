@@ -17,7 +17,7 @@
 
 ## Dominios
 
-- [Grupos y rotación](project_groups_rotation.md) — RRG por universo, dos referencias (cesta vs índice), participación lenta en frío
+- [Grupos y rotación](project_groups_rotation.md) — RRG por universo, dos referencias (cesta vs índice), composición interna del grupo desde los holdings de su ETF
 - [Niveles de opciones de Montoya](project_analyst_option_levels.md) — SpotGamma vía Montoya en escalones sobre el SPX, alineación con ^SPX y viaje en el tiempo
 - [Opciones (PoC SPX)](project_options_poc.md) — fuente, método, supuestos y limitaciones de la cadena
 - [Símbolos](project_symbols.md) — análisis gráfico de un activo: indicadores del core por spec, watchlist YAML, ⌘K, fuerza relativa, etapa

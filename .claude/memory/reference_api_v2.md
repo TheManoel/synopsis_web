@@ -25,7 +25,7 @@ metadata:
 | `GET /groups` | — | catálogo `config/markets/rotation.yaml` |
 | `GET /groups/{u}/rotation` | `timeframe` weekly\|daily | RRG `spread_analysis` + `core/markets/services/group_rotation` |
 | `GET /groups/{u}/relative/{sym}` | `bars` | ETF / índice, base 100 |
-| `GET /groups/{u}/participation` | `lens` rs_1m\|3m\|12m | `RsPanelService.groups` (app signal_lab) |
+| `GET /groups/{u}/composition/{sym}` | `horizon` 1W\|1M\|3M\|6M\|1Y | holdings del ETF (`ods.etf_holding`) + `core/composition/services/constituents` |
 | `GET /options/spx/summary` | `basis`, `max_days`, `refresh` | `core/options/services/chain_analytics` |
 | `GET /options/spx/expiries/{date}` | `basis`, `band` | `expiry_detail` |
 | `GET /options/spx/vol-context` | `bars` | `core/options/services/vol_context` |

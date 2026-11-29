@@ -630,7 +630,7 @@ function CompositionCard({ code, group }: { code: string; group: RotationGroup }
             <Stat
               label="Baten al ETF"
               value={d.n_beating != null ? `${d.n_beating} de ${d.n_priced}` : DASH}
-              note={d.weight_beating_pct != null ? `${fmtNum(d.weight_beating_pct, 0)}% del peso con precio` : undefined}
+              note={d.weight_beating_pct != null ? `suman el ${fmtNum(d.weight_beating_pct, 0)}% del peso con precio` : undefined}
               title="Valores con mejor retorno que el ETF en la ventana. Muchos valores pero poco peso: el grupo depende de sus pesos pesados."
             />
             <Stat label="Suben" value={`${d.n_up} de ${d.n_priced}`} note="retorno positivo en la ventana" />
