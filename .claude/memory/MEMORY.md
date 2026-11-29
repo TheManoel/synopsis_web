@@ -26,4 +26,5 @@
 - [Strategy Lab](project_strategy_lab.md) — estrategias como plantillas de reglas, backtest vs comprar y mantener, Golden Cross
 - [Informes externos](project_external_reports.md) — McClellan (Timing Models en BD, ciclos, COT) y Montoya (Substack → ods.montoya_post): dato externo point-in-time vs feature nativa, PDF en screener_data
 - [Panel de administración](project_admin_panel.md) — /sistema: Docker, BD, cargas de Airflow y fuentes desde la web; solo con SYNOPSIS_ADMIN=1 y en local
+- [Divisas y bonos: régimen](project_rates_regime.md) — ejes de régimen (curva, inflación, acciones–bonos, crédito, MOVE, dólar), COT de divisas, plan en 3 niveles
 - [Estacionalidad](project_seasonality.md) — ciclos como estudio de estacionalidad: año medio, presidencial, oro 13,5 m; plegado de la historia vs tramo en curso

@@ -18,6 +18,8 @@ metadata:
 | `GET /markets/sections/{code}` | — | `core/markets/services/instrument_metrics.compute_reading` |
 | `GET /markets/sections/{code}/groups/{g}/performance` | `bars` | `rebase` (base 100, inicio común) |
 | `GET /markets/instruments/{key}/series` | `bars` | OHLC + SMA50/200 con warmup |
+| `GET /markets/rates/regime` | `bars` (historia de la curva) | `core/markets/services/rates_regime` — ver [[project_rates_regime]] |
+| `GET /markets/rates/positioning` | — | `core/cot/services/positioning` (COT de divisas + cesta fx_usd) |
 | `GET /breadth/nyse` | `bars` | `core/markets/services/breadth_board` |
 | `GET /groups` | — | catálogo `config/markets/rotation.yaml` |
 | `GET /groups/{u}/rotation` | `timeframe` weekly\|daily | RRG `spread_analysis` + `core/markets/services/group_rotation` |

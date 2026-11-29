@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Clock } from 'lucide-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { useInstrumentSeries, usePerformance, useSection, useSeriesMany } from '../lib/api'
 import { DASH, fmtChange, fmtDate, fmtInUnit, fmtLevel, fmtNum, fmtPct } from '../lib/format'
@@ -8,6 +8,7 @@ import type { Change, Group, InstrumentCard, Kind } from '../lib/types'
 import { RangeBar, Sparkline } from '../components/charts/Sparkline'
 import { TimeChart, type PaneSpec } from '../components/charts/TimeChart'
 import { NoteMark, NotesButton } from '../components/notes/NoteButton'
+import { CurveRegimeCard, FxPositioningCard, RegimeBoard, StockBondCard } from '../components/markets/RatesRegime'
 import { Card, Delta, ErrorState, PageHeader, Pill, Segmented, Skeleton, Warnings } from '../components/ui'
 
 const HORIZONS = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y'] as const
@@ -89,6 +90,7 @@ function GroupTable({
               ))}
               <th className="px-3 py-2 text-left font-medium">Tendencia</th>
               <th className="px-3 py-2 text-left font-medium">Rango 52 semanas</th>
+              <th className="px-3 py-2 text-right font-medium" title="Percentil del último cierre en 5 años: 0 = el mínimo, 100 = el máximo">Pctl 5A</th>
               <th className="px-3 py-2 text-right font-medium" title="Volatilidad realizada a 21 sesiones, anualizada">Vol 21d</th>
               <th className="px-4 py-2 text-right font-medium">6 meses</th>
             </tr>
@@ -149,6 +151,15 @@ function GroupTable({
                     high={fmtLevel(c.high_52w, c.kind)}
                     fmt={`Desde máximo de 52 semanas: ${fmtInUnit(c.from_high, c.kind)}`}
                   />
+                </td>
+                <td
+                  className={clsx(
+                    'num px-3 py-2.5 text-right',
+                    c.percentile == null ? 'text-ink-3' : c.percentile >= 90 || c.percentile <= 10 ? 'font-medium text-ink' : 'text-ink-2',
+                  )}
+                  title={c.percentile == null ? undefined : `Percentil ${fmtNum(c.percentile, 0)} en ${c.percentile_bars} sesiones`}
+                >
+                  {c.percentile == null ? DASH : fmtNum(c.percentile, 0)}
                 </td>
                 <td className="num px-3 py-2.5 text-right text-ink-2">
                   {c.realized_vol_21d == null ? DASH : `${fmtNum(c.realized_vol_21d, 1)}%`}
@@ -228,13 +239,14 @@ function FocusChart({ card }: { card: InstrumentCard }) {
           <Warnings items={q.data.warnings} className="mt-3" />
         </div>
       )}
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-4 text-xs sm:grid-cols-5">
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-4 text-xs sm:grid-cols-6">
         {[
           ['Máx. 52s', fmtLevel(card.high_52w, card.kind)],
           ['Mín. 52s', fmtLevel(card.low_52w, card.kind)],
           ['Desde máximo 52s', fmtInUnit(card.from_high, card.kind)],
           ['vs MA50 / MA200', `${fmtInUnit(card.dist_sma50, card.kind)} / ${fmtInUnit(card.dist_sma200, card.kind)}`],
           ['Vol. realizada 21d', card.realized_vol_21d == null ? DASH : `${fmtNum(card.realized_vol_21d, 1)}%`],
+          ['Percentil 5 años', card.percentile == null ? DASH : fmtNum(card.percentile, 0)],
         ].map(([k, v]) => (
           <div key={k}>
             <dt className="text-ink-3">{k}</dt>
@@ -360,6 +372,12 @@ export function MarketSectionPage() {
 function MarketSection({ section, tabs }: { section: string; tabs: ReactNode }) {
   const q = useSection(section)
   const [selected, setSelected] = useState<string | null>(null)
+  const focusRef = useRef<HTMLDivElement>(null)
+  const isRates = section === 'rates_fx'
+  const pick = (key: string) => {
+    setSelected(key)
+    focusRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   const [sortBy, setSortBy] = useState<Horizon | null>(null)
 
   const cards = q.data?.groups.flatMap((g) => g.cards) ?? []
@@ -396,16 +414,24 @@ function MarketSection({ section, tabs }: { section: string; tabs: ReactNode }) 
         </div>
       ) : (
         <div className="space-y-4">
-          <div className={clsx('grid gap-4', side && 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
+          {isRates && <RegimeBoard onSelect={pick} />}
+          <div ref={focusRef} className={clsx('grid scroll-mt-4 gap-4', side && 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
             <FocusChart key={focus.key} card={focus} />
             {side}
           </div>
+          {isRates && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <StockBondCard />
+              <CurveRegimeCard />
+            </div>
+          )}
           {q.data.groups.map((g) => (
             <GroupTable key={g.code} group={g} selected={focus.key} onSelect={setSelected} sortBy={sortBy} onSort={setSortBy} />
           ))}
+          {isRates && <FxPositioningCard />}
           <p className="text-[11px] text-ink-3">
             Variaciones en % para precios, en puntos básicos (pb) para rentabilidades y diferenciales, y en puntos para niveles de volatilidad.
-            Horizontes en sesiones: 1W=5, 1M=21, 3M=63, 6M=126, 1Y=252.
+            Horizontes en sesiones: 1W=5, 1M=21, 3M=63, 6M=126, 1Y=252. Pctl 5A: posición del último cierre entre los de los últimos 5 años (0 = mínimo, 100 = máximo).
           </p>
         </div>
       )}

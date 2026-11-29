@@ -43,6 +43,10 @@ export interface InstrumentCard {
   trend: 'up' | 'down' | 'mixed' | 'unknown'
   realized_vol_21d: number | null
   spark: number[]
+  /** Percentile (0–100) of the last close in the last 5 years of sessions. */
+  percentile: number | null
+  /** Sessions behind `percentile` (fewer than 1260 = shorter history, warned). */
+  percentile_bars: number
   live: LiveQuote | null
   warnings: string[]
 }
@@ -123,6 +127,92 @@ export interface BreadthBoard {
   signals: Signal[]
   dates: string[]
   series: Record<string, (number | null)[]>
+  warnings: string[]
+}
+
+export type RegimeTone = 'risk_on' | 'risk_off' | 'inflation' | 'disinflation' | 'neutral' | 'unknown'
+
+export interface RegimeAxis {
+  code: string
+  label: string
+  state: string
+  state_label: string
+  tone: RegimeTone
+  headline: string
+  detail: string
+  explain: string
+  as_of: string | null
+  value: number | null
+  unit: string
+  percentile: number | null
+  percentile_bars: number
+  warnings: string[]
+  /** Catalogue keys the axis reads. */
+  sources: string[]
+}
+
+export interface RegimeState {
+  state: string
+  label: string
+  tone: RegimeTone
+  detail: string
+}
+
+export interface CurvePoint {
+  time: string
+  /** Change of the short / long yield over `curve_window` sessions, bp. */
+  d_short: number
+  d_long: number
+  /** Change of the slope over the window, bp: > 0 steepens. */
+  d_slope: number
+  /** Slope (long − short) that day, bp. */
+  slope: number
+  state: string
+}
+
+export interface RatesRegime {
+  as_of: string | null
+  summary: string
+  axes: RegimeAxis[]
+  curve_short_label: string
+  curve_long_label: string
+  curve_window: number
+  curve_quiet_bp: number
+  curve: CurvePoint[]
+  curve_states: RegimeState[]
+  /** Rolling correlation of S&P 500 and TLT daily returns (full history). */
+  stock_bond: LinePoint[]
+  corr_window: number
+  corr_zone: number
+  warnings: string[]
+}
+
+export interface CotPosition {
+  code: string
+  label: string
+  /** What a positive net position is long of. */
+  long_of: string
+  /** Speculators net long, % of open interest. */
+  spec_net_pct: number | null
+  change_1w: number | null
+  change_13w: number | null
+  percentile: number | null
+  low: number | null
+  high: number | null
+  reports: number
+  /** Commercials net short, % of open interest. */
+  comm_net_short_pct: number | null
+  zone: 'crowded_long' | 'crowded_short' | 'neutral' | 'unknown'
+  effective_date: string | null
+  history: LinePoint[]
+}
+
+export interface CotPositioning {
+  as_of: string | null
+  lookback_reports: number
+  rows: CotPosition[]
+  /** Every currency weighted by USD notional: positive = specs long USD. */
+  basket: CotPosition | null
   warnings: string[]
 }
 

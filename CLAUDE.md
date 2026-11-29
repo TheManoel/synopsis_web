@@ -28,6 +28,7 @@ API_ONLY=1 poetry run uvicorn src.applications.signal_lab.web.app:create_app --f
   `RotationMap` RRG en SVG), `strategy/RulesEditor` (editor de reglas del Strategy Lab),
   `rs/` (tablas, mapa de calor, horizontes, historias y comparación de Fuerza relativa),
   `symbols/` (buscador, paleta ⌘K, watchlist, selector de indicadores, `SymbolChart`),
+  `markets/RatesRegime` (régimen de tipos, inflación y riesgo y COT de divisas en Divisas y bonos),
   `notes/` (notas por símbolo: `NotesDrawer` global abierto con `openNotes`, `NotesButton`/`NoteMark`)
 - `src/pages/` — `MarketSectionPage` (índices, materias primas, divisas y bonos),
   `BreadthPage` (NYSE), `GroupsPage` (grupos y rotación, RRG), `OptionsPage` (PoC SPX),

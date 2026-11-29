@@ -19,6 +19,8 @@ import type {
   BacktestRequest,
   Basis,
   BreadthBoard,
+  CotPositioning,
+  RatesRegime,
   Diagnosis,
   DiagnoseRequest,
   ExpiryDetail,
@@ -113,6 +115,16 @@ const LIVE = 60_000
 
 export const useSection = (code: string) =>
   useQuery({ queryKey: ['section', code], queryFn: () => get<Section>(`/markets/sections/${code}`), refetchInterval: LIVE })
+
+export const useRatesRegime = (bars: number) =>
+  useQuery({
+    queryKey: ['rates', 'regime', bars],
+    queryFn: () => get<RatesRegime>(`/markets/rates/regime?bars=${bars}`),
+    placeholderData: keepPreviousData,
+  })
+
+export const useFxPositioning = () =>
+  useQuery({ queryKey: ['rates', 'positioning'], queryFn: () => get<CotPositioning>('/markets/rates/positioning') })
 
 export const useInstrumentSeries = (key: string | null, bars: number) =>
   useQuery({
