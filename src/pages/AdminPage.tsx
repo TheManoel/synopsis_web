@@ -5,6 +5,7 @@ import { levelLabel } from '../lib/adminLevels'
 import { PipelinesPanel } from '../components/admin/PipelinesPanel'
 import { ServicesPanel } from '../components/admin/ServicesPanel'
 import { SourcesPanel } from '../components/admin/SourcesPanel'
+import { StartupCard } from '../components/admin/StartupCard'
 import { ErrorState, PageHeader, Segmented, Skeleton } from '../components/ui'
 import { ApiError, useAdminDatabase, useAdminPipelines, useAdminSources, useAdminSystem } from '../lib/api'
 import type { AdminLevel } from '../lib/types'
@@ -66,6 +67,7 @@ export function AdminPage() {
         <Disabled />
       ) : (
         <>
+          <StartupCard onPipeline={(dag) => go('cargas', dag)} />
           <Segmented value={tab} options={options} onChange={(t) => go(t)} label="Sección del panel" />
           {tab === 'servicios' &&
             (system.error ? <ErrorState error={system.error} /> : system.data ? <ServicesPanel data={system.data} /> : <Skeleton className="h-[420px]" />)}

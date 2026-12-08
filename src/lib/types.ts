@@ -1958,3 +1958,24 @@ export interface AdminSource {
 export interface AdminSources {
   sources: AdminSource[]
 }
+
+// «Arrancar todo» (POST/GET /admin/startup)
+export type StartupStepState = 'pending' | 'running' | 'done' | 'skipped' | 'warn' | 'failed'
+
+export interface AdminStartupStep {
+  code: string
+  label: string
+  state: StartupStepState
+  detail: string
+  started_at: string | null
+  ended_at: string | null
+  duration_s: number | null
+}
+
+export interface AdminStartup {
+  id: string
+  state: 'running' | 'done' | 'warn' | 'failed'
+  started_at: string
+  ended_at: string | null
+  steps: AdminStartupStep[]
+}
