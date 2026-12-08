@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# signal-lab: arranca y para el sistema entero con un comando (WSL + Docker Desktop).
+# synopsis: arranca y para el sistema entero con un comando (WSL + Docker Desktop).
 #
-#   signal-lab up         Docker Desktop → API + web → «Arrancar todo» (BD, Airflow,
+#   synopsis up         Docker Desktop → API + web → «Arrancar todo» (BD, Airflow,
 #                         capturas de GitHub, carga diaria si falta) → navegador en /sistema.
 #                         Esta ventana mantiene la API y la web: Ctrl+C o cerrarla las para
 #                         (los contenedores siguen; la próxima vez el arranque es inmediato).
-#   signal-lab down       Para la API y la web.
-#   signal-lab down --all Además para Airflow y la BD.
-#   signal-lab status     Qué está en marcha y cómo acabó el último arranque.
-#   signal-lab logs       Sigue el log de la API y la web.
-#   signal-lab install    Enlaza el comando en ~/.local/bin y crea el acceso directo de Windows.
+#   synopsis down       Para la API y la web.
+#   synopsis down --all Además para Airflow y la BD.
+#   synopsis status     Qué está en marcha y cómo acabó el último arranque.
+#   synopsis logs       Sigue el log de la API y la web.
+#   synopsis install    Enlaza el comando en ~/.local/bin y crea el acceso directo de Windows.
 #
 # Qué arrancar y en qué orden lo decide el core (POST /api/v2/admin/startup, el mismo
 # botón del panel): este script solo pone en pie lo que el panel no puede arrancar
@@ -17,14 +17,14 @@
 #
 # Variables opcionales: API_PORT (8899), FRONT_PORT (5180), los de scripts/dev.sh y
 # DOCKER_DESKTOP_EXE (ruta Windows del ejecutable de Docker Desktop),
-# SIGNAL_LAB_NO_BROWSER=1 (no abrir el navegador).
+# SYNOPSIS_NO_BROWSER=1 (no abrir el navegador).
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 API_PORT="${API_PORT:-8899}"
 FRONT_PORT="${FRONT_PORT:-5180}"
 API="http://localhost:$API_PORT/api/v2"
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/signal-lab"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/synopsis"
 LOG="$STATE_DIR/dev.log"
 PIDFILE="$STATE_DIR/dev.pid"
 CMD_EXE=/mnt/c/Windows/System32/cmd.exe
@@ -45,8 +45,8 @@ export PATH
 
 mkdir -p "$STATE_DIR"
 
-say() { printf '\033[1m[signal-lab]\033[0m %s\n' "$*"; }
-die() { printf '\033[1;31m[signal-lab]\033[0m %s\n' "$*" >&2; exit 1; }
+say() { printf '\033[1m[synopsis]\033[0m %s\n' "$*"; }
+die() { printf '\033[1;31m[synopsis]\033[0m %s\n' "$*" >&2; exit 1; }
 
 docker_ok() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
 api_ok() { curl -sf -o /dev/null --max-time 3 "$API/admin/system"; }
@@ -55,7 +55,7 @@ dev_pid() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null && cat 
 
 open_browser() {
   local url="http://localhost:$FRONT_PORT/sistema"
-  [ -n "${SIGNAL_LAB_NO_BROWSER:-}" ] && { say "Web: $url"; return 0; }
+  [ -n "${SYNOPSIS_NO_BROWSER:-}" ] && { say "Web: $url"; return 0; }
   if [ -x "$CMD_EXE" ]; then
     (cd /mnt/c && "$CMD_EXE" /c start "" "$url" >/dev/null 2>&1) || say "Abre $url"
   else
@@ -81,7 +81,7 @@ start_dev() {
     say "La API ya responde en :$API_PORT (otra ventana): uso esa"
     return 1
   fi
-  say "Arrancando la API y la web (log: signal-lab logs)…"
+  say "Arrancando la API y la web (log: synopsis logs)…"
   : > "$LOG"
   # Su propio grupo de procesos: `down` y el cierre de esta ventana lo paran entero.
   setsid bash "$HERE/scripts/dev.sh" >>"$LOG" 2>&1 &
@@ -133,7 +133,7 @@ PY
   case "$state" in
     done) say "Todo en marcha." ;;
     warn) say "En marcha, con avisos (arriba)." ;;
-    failed) printf '\033[1;31m[signal-lab]\033[0m %s\n' "El arranque no se completó: mira arriba o el panel." ;;
+    failed) printf '\033[1;31m[synopsis]\033[0m %s\n' "El arranque no se completó: mira arriba o el panel." ;;
   esac
 }
 
@@ -156,7 +156,7 @@ cmd_up() {
   say "Esta ventana mantiene la API y la web: Ctrl+C (o cerrarla) para pararlas."
   while [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; do sleep 2; done
   if [ ! -f "$PIDFILE" ]; then
-    say "Parado con «signal-lab down»."
+    say "Parado con «synopsis down»."
     exit 0
   fi
   tail -n 20 "$LOG" >&2
@@ -170,7 +170,7 @@ cmd_down() {
     rm -f "$PIDFILE"
     say "API y web paradas"
   else
-    say "La API y la web no estaban en marcha (desde signal-lab)"
+    say "La API y la web no estaban en marcha (desde synopsis)"
   fi
   if [ "${1:-}" = "--all" ]; then
     docker_ok || { say "Docker no responde: nada más que parar"; return 0; }
@@ -206,8 +206,8 @@ PY
 
 cmd_install() {
   mkdir -p "$HOME/.local/bin"
-  ln -sf "$HERE/scripts/signal-lab.sh" "$HOME/.local/bin/signal-lab"
-  say "Comando: ~/.local/bin/signal-lab → $HERE/scripts/signal-lab.sh"
+  ln -sf "$HERE/scripts/synopsis.sh" "$HOME/.local/bin/synopsis"
+  say "Comando: ~/.local/bin/synopsis → $HERE/scripts/synopsis.sh"
   bash "$HERE/scripts/windows-shortcut.sh"
 }
 

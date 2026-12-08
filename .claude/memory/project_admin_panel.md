@@ -7,8 +7,8 @@ metadata:
 
 # Panel de administración (/sistema)
 
-- **Estado**: hecho el 2026-11-26. Desde el 2026-12-08 se arranca TODO con `signal-lab up` (o el
-  acceso directo «Signal Lab» de Windows, Ctrl+Alt+S) y la tarjeta «Arrancar todo» del panel;
+- **Estado**: hecho el 2026-11-26. Desde el 2026-12-08 se arranca TODO con `synopsis up` (o el
+  acceso directo «Synopsis» de Windows, Ctrl+Alt+S) y la tarjeta «Arrancar todo» del panel;
   `npm run dev:all` sigue valiendo solo para API + web. Detalle: memoria `project_startup_automation`
   de screener_core.
 - **Leer si**: tocas el panel, añades un servicio/dataset/fuente o un DAG nuevo

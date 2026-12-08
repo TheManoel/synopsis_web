@@ -622,7 +622,7 @@ export const useMontoyaCredential = () =>
   )
 
 /** El arranque en curso o el último (null si no hubo). Cada 2 s mientras dura; cada 10 s
- * si no, para enterarse de uno lanzado desde la terminal (`signal-lab up`). */
+ * si no, para enterarse de uno lanzado desde la terminal (`synopsis up`). */
 export const useAdminStartup = (enabled = true) =>
   useQuery({
     queryKey: ['admin', 'startup'],
