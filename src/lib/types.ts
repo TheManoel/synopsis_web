@@ -1206,6 +1206,8 @@ export interface IndicatorDef {
   needs_benchmark: boolean
   stored: boolean
   default_spec: string
+  /** Drawn on the price in its units: a price alert can be set on its lines. */
+  alertable: boolean
 }
 
 export interface IndicatorCatalog {
@@ -1240,10 +1242,27 @@ export interface WatchItem {
   trend: InstrumentCard['trend']
   spark: number[]
   warnings: string[]
+  region: string
+  group: string
+  /** The stock's industry; null below non-stock groups. */
+  subgroup: string | null
+}
+
+/** A region, group or subgroup of the watchlist layout (computed by the core). */
+export interface WatchNode {
+  /** Labels path ("Europa/Industria/Maquinaria"): stable, used to remember folding. */
+  id: string
+  label: string
+  count: number
+  /** Items hanging directly from this node, in the user's order. */
+  keys: string[]
+  children: WatchNode[]
 }
 
 export interface Watchlist {
   items: WatchItem[]
+  /** Region → group → subgroup. */
+  regions: WatchNode[]
   warnings: string[]
 }
 
@@ -1978,4 +1997,50 @@ export interface AdminStartup {
   started_at: string
   ended_at: string | null
   steps: AdminStartupStep[]
+}
+
+// ---------------------------------------------------------------- price alerts
+
+export type AlertStatus = 'pending' | 'triggered' | 'unavailable'
+
+/** A price alert and its state, evaluated by the core over the daily bars (live included). */
+export interface PriceAlert {
+  id: string
+  key: string
+  ticker: string
+  name: string | null
+  level_kind: 'price' | 'indicator'
+  /** "125,3" | "SMA 50" | "Bollinger 20 · 2 · Sup." */
+  level_label: string
+  price: number | null
+  spec: string | null
+  output: string | null
+  /** The way the price has to go to reach the level (fixed when armed). */
+  direction: 'up' | 'down'
+  note: string | null
+  created_at: string
+  price_at_creation: number
+  level_at_creation: number
+  status: AlertStatus
+  last: number | null
+  as_of: string | null
+  level_now: number | null
+  /** % the price has to move to reach the level (positive: up). */
+  distance_pct: number | null
+  triggered_on: string | null
+  trigger_level: number | null
+  warnings: string[]
+}
+
+export interface PriceAlerts {
+  alerts: PriceAlert[]
+  warnings: string[]
+}
+
+export interface PriceAlertCreate {
+  key: string
+  price?: number
+  spec?: string
+  output?: string
+  note?: string
 }

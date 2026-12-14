@@ -1,14 +1,15 @@
 import clsx from 'clsx'
-import { AlertTriangle, GripVertical, Star, X } from 'lucide-react'
+import { AlertTriangle, ChevronRight, GripVertical, Star, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSaveWatchlist, useWatchlist } from '../../lib/api'
 import { fmtChange, fmtLevel } from '../../lib/format'
-import type { WatchItem } from '../../lib/types'
+import type { WatchItem, WatchNode } from '../../lib/types'
 import { Sparkline } from '../charts/Sparkline'
 import { Delta, ErrorState, Skeleton, Warnings } from '../ui'
 import { symbolPath } from '../../lib/symbolNav'
 import { NoteMark } from '../notes/NoteButton'
+import { AlertMark } from '../alerts/AlertMark'
 
 function Row({
   item,
@@ -46,6 +47,9 @@ function Row({
           <div className="flex items-center gap-1">
             <span className="truncate text-[13px] font-semibold text-ink">{item.ticker}</span>
             <NoteMark symbolKey={item.key} label={item.ticker} />
+            {!item.key.startsWith('ratio:') && !item.key.startsWith('spread:') && (
+              <AlertMark symbolKey={item.key} label={item.ticker} />
+            )}
             {item.warnings.length > 0 && (
               <span title={item.warnings.join(' · ')}>
                 <AlertTriangle size={11} className="text-warn" aria-label={item.warnings.join(' · ')} />
@@ -76,27 +80,166 @@ function Row({
   )
 }
 
+const FOLDED_KEY = 'synopsis.watchlist.folded'
+
+/** The ids of the folded nodes, remembered in this browser. */
+function useFolded(): [Set<string>, (ids: Set<string>) => void] {
+  const [folded, setFolded] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(FOLDED_KEY)
+      return new Set(raw ? (JSON.parse(raw) as string[]) : [])
+    } catch {
+      return new Set()
+    }
+  })
+  const set = (ids: Set<string>) => {
+    setFolded(ids)
+    try {
+      localStorage.setItem(FOLDED_KEY, JSON.stringify([...ids]))
+    } catch {
+      /* no storage */
+    }
+  }
+  return [folded, set]
+}
+
+function allIds(nodes: WatchNode[]): string[] {
+  return nodes.flatMap((n) => [n.id, ...allIds(n.children)])
+}
+
+function holds(node: WatchNode, key: string | null): boolean {
+  return key != null && (node.keys.includes(key) || node.children.some((c) => holds(c, key)))
+}
+
+const HEADER: Record<number, string> = {
+  0: 'border-b border-line pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-2',
+  1: 'pt-1 text-[11px] font-medium text-ink-2',
+  2: 'text-[10.5px] text-ink-3',
+}
+
 export function WatchlistPanel({ activeKey }: { activeKey: string | null }) {
   const { data, isLoading, error } = useWatchlist()
   const save = useSaveWatchlist()
-  const [dragFrom, setDragFrom] = useState<number | null>(null)
-  const [over, setOver] = useState<number | null>(null)
+  const [folded, setFolded] = useFolded()
+  // Drag state by key: a row only moves inside its own bucket (region, group
+  // and subgroup come from the asset, not from where it sits in the list).
+  const [dragFrom, setDragFrom] = useState<string | null>(null)
+  const [over, setOver] = useState<string | null>(null)
   const items = data?.items ?? []
+  const regions = data?.regions ?? []
   const keys = items.map((i) => i.key)
+  const byKey = new Map(items.map((i) => [i.key, i]))
+  const bucketOf = (key: string) => {
+    const it = byKey.get(key)
+    return it ? [it.region, it.group, it.subgroup ?? ''].join('\u0000') : null
+  }
+  const ids = allIds(regions)
+  const anyOpen = ids.some((id) => !folded.has(id))
 
-  const move = (from: number, to: number) => {
-    if (from === to) return
+  const toggle = (id: string) => {
+    const next = new Set(folded)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setFolded(next)
+  }
+
+  const move = (fromKey: string, toKey: string) => {
+    if (fromKey === toKey) return
     const next = [...keys]
-    const [k] = next.splice(from, 1)
-    next.splice(to, 0, k) // takes the target's place: after it going down, before it going up
+    const from = next.indexOf(fromKey)
+    const to = next.indexOf(toKey)
+    if (from < 0 || to < 0) return
+    next.splice(from, 1)
+    next.splice(to, 0, fromKey) // takes the target's place: after it going down, before it going up
     save.mutate(next)
+  }
+
+  const endDrag = () => {
+    setDragFrom(null)
+    setOver(null)
+  }
+
+  const row = (item: WatchItem) => {
+    const same = dragFrom != null && bucketOf(dragFrom) === bucketOf(item.key)
+    return (
+      <Row
+        key={item.key}
+        item={item}
+        active={item.key === activeKey}
+        onRemove={() => save.mutate(keys.filter((k) => k !== item.key))}
+        drag={{
+          onDragStart: () => setDragFrom(item.key),
+          onDragOver: (e) => {
+            if (!same) return // no preventDefault: the drop is refused
+            e.preventDefault()
+            setOver(item.key)
+          },
+          onDrop: () => {
+            if (dragFrom != null && same) move(dragFrom, item.key)
+            endDrag()
+          },
+          over:
+            over === item.key && same && dragFrom !== item.key
+              ? keys.indexOf(dragFrom!) > keys.indexOf(item.key)
+                ? 'before'
+                : 'after'
+              : null,
+        }}
+      />
+    )
+  }
+
+  const node = (n: WatchNode, depth: number) => {
+    const open = !folded.has(n.id)
+    const marked = !open && holds(n, activeKey)
+    const rows = n.keys.map((k) => byKey.get(k)).filter((it): it is WatchItem => it != null)
+    return (
+      <section key={n.id} aria-label={n.label} className={clsx(depth === 0 ? 'mt-3 first:mt-0' : depth === 2 && 'pl-2')}>
+        <button
+          type="button"
+          onClick={() => toggle(n.id)}
+          aria-expanded={open}
+          className={clsx('flex w-full items-center gap-1 px-1 text-left hover:text-ink', HEADER[depth] ?? HEADER[2])}
+          title={open ? 'Plegar' : 'Desplegar'}
+        >
+          <ChevronRight
+            size={depth === 0 ? 12 : 11}
+            className={clsx('shrink-0 text-ink-3 transition-transform', open && 'rotate-90')}
+            aria-hidden
+          />
+          <span className={clsx('min-w-0 flex-1 truncate', marked && 'text-accent')}>{n.label}</span>
+          <span className="num text-[10px] font-normal normal-case tracking-normal text-ink-3">{n.count}</span>
+        </button>
+        {open && (
+          <div className={clsx(depth === 0 ? 'mt-1' : 'mt-0.5')}>
+            {rows.length > 0 && (
+              <ul className="space-y-0.5" onDragLeave={() => setOver(null)}>
+                {rows.map(row)}
+              </ul>
+            )}
+            {n.children.map((c) => node(c, depth + 1))}
+          </div>
+        )}
+      </section>
+    )
   }
 
   return (
     <div>
       <div className="flex items-center justify-between px-1 pb-2">
         <span className="eyebrow">Watchlist</span>
-        <span className="text-[10px] text-ink-3">{items.length ? `${items.length}` : ''}</span>
+        <div className="flex items-center gap-2">
+          {ids.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setFolded(anyOpen ? new Set(ids) : new Set())}
+              className="text-[10px] text-ink-3 hover:text-ink"
+            >
+              {anyOpen ? 'Plegar todo' : 'Desplegar todo'}
+            </button>
+          )}
+          <span className="text-[10px] text-ink-3">{items.length ? `${items.length}` : ''}</span>
+        </div>
       </div>
       {isLoading && <Skeleton className="h-40" />}
       {error && <ErrorState error={error} />}
@@ -108,37 +251,8 @@ export function WatchlistPanel({ activeKey }: { activeKey: string | null }) {
           tenerlo aquí a un clic.
         </div>
       )}
-      <ul
-        className="space-y-0.5"
-        onDragLeave={() => setOver(null)}
-        onDragEnd={() => {
-          setDragFrom(null)
-          setOver(null)
-        }}
-      >
-        {items.map((item, i) => (
-          <Row
-            key={item.key}
-            item={item}
-            active={item.key === activeKey}
-            onRemove={() => save.mutate(keys.filter((k) => k !== item.key))}
-            drag={{
-              onDragStart: () => setDragFrom(i),
-              onDragOver: (e) => {
-                e.preventDefault()
-                setOver(i)
-              },
-              onDrop: () => {
-                if (dragFrom != null) move(dragFrom, i)
-                setDragFrom(null)
-                setOver(null)
-              },
-              over: over === i && dragFrom != null && dragFrom !== i ? (dragFrom > i ? 'before' : 'after') : null,
-            }}
-          />
-        ))}
-      </ul>
-      {items.length > 1 && <p className="px-1 pt-2 text-[10px] text-ink-3">Arrastra para reordenar.</p>}
+      <div onDragEnd={endDrag}>{regions.map((r) => node(r, 0))}</div>
+      {items.length > 1 && <p className="px-1 pt-2 text-[10px] text-ink-3">Arrastra para reordenar dentro de un grupo.</p>}
     </div>
   )
 }

@@ -63,6 +63,9 @@ import type {
   Watchlist,
   Note,
   Notes,
+  PriceAlert,
+  PriceAlertCreate,
+  PriceAlerts,
 } from './types'
 
 export class ApiError extends Error {
@@ -494,6 +497,38 @@ const useNotesMutation = <V, R>(fn: (v: V) => Promise<R>) => {
 export const useAddNote = () => useNotesMutation((v: { key: string; text: string }) => post<Note>('/notes', v))
 export const useUpdateNote = () => useNotesMutation((v: { id: string; text: string }) => put<Note>(`/notes/${enc(v.id)}`, { text: v.text }))
 export const useDeleteNote = () => useNotesMutation((id: string) => del(`/notes/${enc(id)}`))
+
+// ---------------------------------------------------------------- price alerts
+
+const ALERTS = ['alerts'] as const
+
+/** Every alert with its state. Polled also in the background: the watcher in the
+ *  shell notifies when one triggers while the tab is not in front. */
+export const useAlerts = () =>
+  useQuery({
+    queryKey: ALERTS,
+    queryFn: () => get<PriceAlerts>('/alerts'),
+    refetchInterval: LIVE,
+    refetchIntervalInBackground: true,
+  })
+
+const EMPTY_ALERTS: PriceAlert[] = []
+
+/** The alerts of one symbol, newest first. */
+export function useSymbolAlerts(key: string | null | undefined) {
+  const q = useAlerts()
+  const alerts = q.data && key ? q.data.alerts.filter((a) => a.key === key) : EMPTY_ALERTS
+  return { ...q, alerts }
+}
+
+const useAlertsMutation = <V, R>(fn: (v: V) => Promise<R>) => {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ALERTS }) })
+}
+
+export const useAddAlert = () => useAlertsMutation((v: PriceAlertCreate) => post<PriceAlert>('/alerts', v))
+export const useRearmAlert = () => useAlertsMutation((id: string) => post<PriceAlert>(`/alerts/${enc(id)}/rearm`, {}))
+export const useDeleteAlert = () => useAlertsMutation((id: string) => del(`/alerts/${enc(id)}`))
 
 // ---------------------------------------------------------------- relative strength
 

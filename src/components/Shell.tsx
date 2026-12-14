@@ -9,6 +9,8 @@ import type { InstrumentCard } from '../lib/types'
 import { Delta } from './ui'
 import { CommandPalette } from './symbols/CommandPalette'
 import { NotesDrawer } from './notes/NotesDrawer'
+import { AlertsDrawer } from './alerts/AlertsDrawer'
+import { AlertsWatcher } from './alerts/AlertsWatcher'
 import { NoteMark } from './notes/NoteButton'
 import { openSymbolSearch } from '../lib/symbolNav'
 
@@ -193,6 +195,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-6 md:px-8">{children}</main>
         <CommandPalette />
         <NotesDrawer />
+        <AlertsDrawer />
+        <AlertsWatcher />
       </div>
     </div>
   )
