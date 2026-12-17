@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Play, Copy } from 'lucide-react'
 import { Card, ErrorState, Pill, Skeleton, Warnings } from '../components/ui'
+import { AccountEditor } from '../components/portfolios/AccountEditor'
 import { SharedEditor } from '../components/portfolios/SharedEditor'
 import { SharedReport } from '../components/portfolios/SharedReport'
 import { emptyPlan } from '../lib/sharedPlans'
@@ -16,6 +17,7 @@ const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/M
 function defaults(): SharedRequest {
   return {
     plan: emptyPlan(),
+    snapshot: null,
     currency: 'USD',
     capital: 100000,
     start: '2020-01-02',
@@ -31,6 +33,7 @@ export function SharedPortfolioPage() {
   const navigate = useNavigate()
   const cache = useQueryClient()
   const [spec, setSpec] = useState<SharedRequest>(defaults)
+  const observed = spec.snapshot?.mode === 'observed'
   const history = useQuery({
     queryKey: ['shared-runs'],
     queryFn: () => get<{ runs: RunHeader[]; warnings: string[] }>(path),
@@ -43,7 +46,8 @@ export function SharedPortfolioPage() {
     staleTime: Infinity,
   })
   const simulate = useMutation({
-    mutationFn: (s: SharedRequest) => post<SharedRun>(path, s),
+    mutationFn: (s: SharedRequest) =>
+      post<SharedRun>(path, s.snapshot ? { ...s, capital: 0 } : s),
     onSuccess: (run) => {
       cache.setQueryData(['shared-run', run.id], run)
       void cache.invalidateQueries({ queryKey: ['shared-runs'] })
@@ -115,23 +119,32 @@ export function SharedPortfolioPage() {
           className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_350px]"
           disabled={simulate.isPending}
         >
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-4">
+            <AccountEditor
+              value={spec.snapshot}
+              plan={spec.plan}
+              start={spec.start}
+              currency={spec.currency}
+              onChange={(snapshot) => patch({ snapshot })}
+            />
             <SharedEditor plan={spec.plan} onChange={(plan) => patch({ plan })} />
           </div>
           <Card
             className="xl:sticky xl:top-4"
-            title="Backtest conjunto"
+            title={observed ? 'Seguimiento de cuenta' : 'Backtest conjunto'}
             subtitle="Cada ejecución guarda un informe independiente."
           >
             <div className="grid grid-cols-2 gap-3 text-xs text-ink-2">
               <label>
-                Capital inicial
+                {spec.snapshot ? 'Capital según foto' : 'Capital inicial'}
                 <input
+                  disabled={!!spec.snapshot}
+                  placeholder={spec.snapshot ? 'Ver foto' : undefined}
                   className="pf-input mt-1 w-full"
                   type="number"
                   step="any"
                   min="0"
-                  value={Number.isFinite(spec.capital) ? spec.capital : ''}
+                  value={!spec.snapshot && Number.isFinite(spec.capital) ? spec.capital : ''}
                   onChange={(e) => patch({ capital: e.target.valueAsNumber })}
                 />
               </label>
@@ -139,6 +152,7 @@ export function SharedPortfolioPage() {
                 Moneda base
                 <select
                   className="pf-input mt-1 w-full"
+                  disabled={!!spec.snapshot}
                   value={spec.currency}
                   onChange={(e) => patch({ currency: e.target.value as SharedRequest['currency'] })}
                 >
@@ -198,8 +212,9 @@ export function SharedPortfolioPage() {
                 Abonar dividendos registrados en caja
               </label>
               <p className="col-span-2 leading-relaxed text-ink-3">
-                Inicio en efectivo. Las reglas se evalúan al cierre y las órdenes se ejecutan en la apertura siguiente.
-                La revisión restaura los pesos. Con 0 se omite la revisión periódica.
+                {observed
+                  ? 'Solo se contabilizan ejecuciones declaradas. Revisa las propuestas y órdenes pendientes en el informe.'
+                  : 'Las reglas se evalúan al cierre y las órdenes se ejecutan en la apertura siguiente. La revisión restaura los pesos. Con 0 se omite la revisión periódica.'}
               </p>
               <button
                 type="button"
@@ -208,7 +223,11 @@ export function SharedPortfolioPage() {
                 onClick={() => simulate.mutate(spec)}
               >
                 <Play size={14} />
-                {simulate.isPending ? 'Simulando…' : 'Ejecutar y guardar backtest'}
+                {simulate.isPending
+                  ? 'Procesando…'
+                  : observed
+                    ? 'Valorar y guardar seguimiento'
+                    : 'Ejecutar y guardar backtest'}
               </button>
               {simulate.error && (
                 <div className="col-span-2">

@@ -1,3 +1,4 @@
+import type { AccountInput } from './accountInput'
 import type { SharedPlan, Strategy } from './sharedPlans'
 
 /**
@@ -21,7 +22,7 @@ export type Decision = {
 
 /** Net external order of one instrument. `units` < 0 sells. */
 export type Order = {
-  signal_date: string
+  signal_date: string | null
   key: string
   units: number
   price: number
@@ -51,6 +52,7 @@ export type Session = {
   /** At the open. */
   orders: Order[]
   fills: Fill[]
+  flow: number
   dividends: number
   interest: number
 }
@@ -75,6 +77,15 @@ export type Account = {
   sessions: Session[]
   path: PathPerformance
   costs: number
+  net_flows: number
+  proposals: {
+    key: string
+    current: number
+    target: number
+    adjustment: number
+    pending_units: number
+    status: string
+  }[]
   dividends: number
   interest: number
   /** One-sided, accumulated over the whole period. */
@@ -96,6 +107,7 @@ export type Comparison = {
 
 export type SharedRequest = {
   plan: SharedPlan
+  snapshot: AccountInput | null
   capital: number
   currency: 'EUR' | 'USD'
   start: string

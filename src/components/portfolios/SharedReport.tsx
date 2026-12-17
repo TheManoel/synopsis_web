@@ -52,13 +52,15 @@ function Section({ title, empty, children }: { title: string; empty: string | fa
 }
 
 function Heading({ run }: { run: SharedRun }) {
-  const { plan, currency, capital, start, as_of } = run.spec
+  const { plan, currency, start, as_of } = run.spec
   const { sessions } = run.account
   return (
     <Card
       title={plan.name}
-      subtitle={`${fmtDate(sessions[0].day)} – ${fmtDate(sessions[sessions.length - 1].day)} · ${fmtNum(sessions.length, 0)} sesiones · capital inicial ${amount(capital)} ${currency}`}
-      actions={<Pill tone="accent">Cuenta compartida</Pill>}
+      subtitle={`${fmtDate(sessions[0].day)} – ${fmtDate(sessions[sessions.length - 1].day)} · ${fmtNum(sessions.length, 0)} sesiones · capital inicial ${amount(sessions[0].capital)} ${currency}`}
+      actions={
+        <Pill tone="accent">{run.spec.snapshot?.mode === 'observed' ? 'Seguimiento' : 'Cuenta compartida'}</Pill>
+      }
     >
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
         <span>
@@ -110,7 +112,7 @@ function Summary({ run }: { run: SharedRun }) {
         label="Rentabilidad total"
         value={fmtPct(path.total_return_pct)}
         sub={'Anual (CAGR) ' + fmtPct(path.cagr_pct)}
-        hint="Sobre el capital inicial, neta de costes. La tasa anual es compuesta."
+        hint="Rentabilidad encadenada neta de costes. Se excluyen aportaciones y retiradas."
       />
       <Stat
         label="Caída máxima"
@@ -350,7 +352,17 @@ function outcome(d: Decision, next: Session | undefined): string {
   return fill ? (FILLS[fill.reason] ?? fill.reason) : 'Sin cambios'
 }
 
-function Signals({ session, next, currency }: { session: Session; next: Session | undefined; currency: string }) {
+function Signals({
+  session,
+  next,
+  currency,
+  observed,
+}: {
+  session: Session
+  next: Session | undefined
+  currency: string
+  observed: boolean
+}) {
   return (
     <Section title="Señales al cierre" empty={!session.decisions.length && 'Ninguna estrategia propuso cambios.'}>
       <table className="pf-table">
@@ -364,7 +376,7 @@ function Signals({ session, next, currency }: { session: Session; next: Session 
             <th>Aprobado {currency}</th>
             <th>Decisión</th>
             <th>Motivo</th>
-            <th>{next ? 'Apertura del ' + fmtDate(next.day) : 'Apertura siguiente'}</th>
+            <th>{observed ? 'Estado' : next ? 'Apertura del ' + fmtDate(next.day) : 'Apertura siguiente'}</th>
           </tr>
         </thead>
         <tbody>
@@ -382,7 +394,7 @@ function Signals({ session, next, currency }: { session: Session; next: Session 
                 <Verdict decision={d} />
               </td>
               <td>{REASONS[d.reason] ?? d.reason}</td>
-              <td>{outcome(d, next)}</td>
+              <td>{observed ? 'Propuesta' : outcome(d, next)}</td>
             </tr>
           ))}
         </tbody>
@@ -397,10 +409,13 @@ function movement(f: Fill): string {
   return f.units > 0 ? 'Compra' : 'Venta'
 }
 
-function Trades({ session, currency }: { session: Session; currency: string }) {
+function Trades({ session, currency, observed }: { session: Session; currency: string; observed: boolean }) {
   return (
     <>
-      <Section title="Órdenes netas en la apertura" empty={!session.orders.length && 'Sin órdenes externas.'}>
+      <Section
+        title={observed ? 'Operaciones confirmadas' : 'Órdenes netas en la apertura'}
+        empty={!session.orders.length && 'Sin órdenes externas.'}
+      >
         <table className="pf-table">
           <thead>
             <tr>
@@ -413,8 +428,8 @@ function Trades({ session, currency }: { session: Session; currency: string }) {
             </tr>
           </thead>
           <tbody>
-            {session.orders.map((o) => (
-              <tr key={o.key}>
+            {session.orders.map((o, i) => (
+              <tr key={i}>
                 <td>
                   <SymbolLink id={o.key} />
                 </td>
@@ -422,7 +437,7 @@ function Trades({ session, currency }: { session: Session; currency: string }) {
                 <td>{fmtSigned(o.units, 4)}</td>
                 <td>{fmtLevel(o.price)}</td>
                 <td>{amount(o.cost)}</td>
-                <td>{fmtDate(o.signal_date)}</td>
+                <td>{o.signal_date ? fmtDate(o.signal_date) : DASH}</td>
               </tr>
             ))}
           </tbody>
@@ -441,8 +456,8 @@ function Trades({ session, currency }: { session: Session; currency: string }) {
             </tr>
           </thead>
           <tbody>
-            {session.fills.map((f) => (
-              <tr key={f.assignment + '|' + f.key}>
+            {session.fills.map((f, i) => (
+              <tr key={i}>
                 <td>
                   <SymbolLink id={f.key} />
                 </td>
@@ -525,11 +540,16 @@ function Journal({
   const { match } = STOPS[stop]
   const earlier = sessions.findLast((s, i) => i < index && match(s))
   const later = sessions.find((s, i) => i > index && match(s))
-  const pending = !next && session.decisions.some((d) => outcome(d, next) === 'Pendiente')
+  const observed = run.spec.snapshot?.mode === 'observed'
+  const pending = !observed && !next && session.decisions.some((d) => outcome(d, next) === 'Pendiente')
   return (
     <Card
       title="Diario de la cuenta"
-      subtitle="Las señales se deciden al cierre y se ejecutan en la apertura de la sesión siguiente."
+      subtitle={
+        observed
+          ? 'Movimientos declarados y propuestas independientes al cierre.'
+          : 'Las señales se deciden al cierre y se ejecutan en la apertura de la sesión siguiente.'
+      }
     >
       <div className="flex flex-wrap items-end gap-3 text-xs text-ink-2">
         <label>
@@ -573,7 +593,8 @@ function Journal({
           Patrimonio <strong className="text-ink">{amount(session.capital)}</strong> {currency}
         </span>
         <span>
-          Dividendos <strong className="text-ink">{amount(session.dividends)}</strong> {currency} · Intereses{' '}
+          Flujo <strong className="text-ink">{amount(session.flow)}</strong> {currency} · Dividendos{' '}
+          <strong className="text-ink">{amount(session.dividends)}</strong> {currency} · Intereses{' '}
           <strong className="text-ink">{amount(session.interest)}</strong> {currency} · Caja{' '}
           <strong className="text-ink">{amount(session.cash)}</strong> {currency}
         </span>
@@ -595,10 +616,10 @@ function Journal({
       )}
       <div className="space-y-6">
         <div className="grid gap-6 xl:grid-cols-2">
-          <Trades session={session} currency={currency} />
+          <Trades session={session} currency={currency} observed={observed} />
         </div>
         <Positions session={session} currency={currency} />
-        <Signals session={session} next={next} currency={currency} />
+        <Signals session={session} next={next} currency={currency} observed={observed} />
       </div>
     </Card>
   )
@@ -644,8 +665,58 @@ function Report({ run }: { run: SharedRun }) {
       <Heading run={run} />
       <Warnings items={run.warnings} />
       <Summary run={run} />
-      <Strategies run={run} />
-      <AccountChart run={run} day={sessions[index].day} onPick={setDay} />
+      {run.account.proposals.length > 0 && (
+        <Card
+          title="Objetivo al último cierre"
+          subtitle={`Importes en ${run.spec.currency} antes de costes. Diferencias teóricas frente a las posiciones. Con órdenes pendientes, concilia primero las unidades. No se envían órdenes.`}
+        >
+          <div className="overflow-auto scroll-thin max-h-80">
+            <table className="pf-table">
+              <thead>
+                <tr>
+                  <th>Activo</th>
+                  <th>Posición</th>
+                  <th>Objetivo</th>
+                  <th>Diferencia</th>
+                  <th>Uds. pendientes</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {run.account.proposals.map((p) => (
+                  <tr key={p.key}>
+                    <td>
+                      <SymbolLink id={p.key} />
+                    </td>
+                    <td>{amount(p.current)}</td>
+                    <td>{amount(p.target)}</td>
+                    <td>{fmtSigned(p.adjustment, 2)}</td>
+                    <td>{fmtSigned(p.pending_units, 4)}</td>
+                    <td>{p.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {run.spec.snapshot ? (
+        <Card
+          title="Resultado por participación"
+          subtitle={`Importes netos en ${run.spec.currency}. El interés del efectivo se presenta por separado.`}
+        >
+          <div className="flex flex-wrap gap-6 text-xs">
+            {Object.entries(run.account.contributions).map(([name, value]) => (
+              <span key={name}>
+                {name} <strong className="num">{amount(value)}</strong>
+              </span>
+            ))}
+          </div>
+        </Card>
+      ) : (
+        <Strategies run={run} />
+      )}
+      {sessions.length > 1 && <AccountChart run={run} day={sessions[index].day} onPick={setDay} />}
       <Journal run={run} day={day} index={index} onPick={setDay} />
       <Years run={run} />
     </div>

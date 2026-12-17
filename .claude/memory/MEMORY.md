@@ -23,6 +23,7 @@
 - [Símbolos](project_symbols.md) — análisis gráfico de un activo: indicadores del core por spec, watchlist YAML, ⌘K, fuerza relativa, etapa
 - [Notas sobre símbolos](project_symbol_notes.md) — notas por clave en YAML, panel global desde cualquier vista del símbolo, /notas
 - [Fuerza relativa](project_relative_strength.md) — histórico RS guardado por universo → sector → industria → valor, viaje en el tiempo, comparación; avisa el retraso del cron
+- [Portfolio](project_portfolio.md) — estrategias, planes, simulación y seguimiento
 - [Strategy Lab](project_strategy_lab.md) — estrategias como plantillas de reglas, backtest vs comprar y mantener, Golden Cross
 - [Informes externos](project_external_reports.md) — McClellan (Timing Models en BD, ciclos, COT) y Montoya (Substack → ods.montoya_post): dato externo point-in-time vs feature nativa, PDF en screener_data
 - [Panel de administración](project_admin_panel.md) — /sistema: Docker, BD, cargas de Airflow y fuentes desde la web; solo con SYNOPSIS_ADMIN=1 y en local
