@@ -1,0 +1,66 @@
+.pf-input {
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 7px 9px;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pf-input:focus {
+  outline: 1px solid var(--accent);
+}
+.pf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink-2);
+  padding: 8px 11px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.pf-button:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.pf-button[aria-pressed='true'],
+.pf-button.pf-primary {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pf-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pf-table {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  width: 100%;
+  color: var(--ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.pf-table :is(th, td) {
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.pf-table th {
+  font-size: 11px;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.pf-table :is(td, th):first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.pf-table td:first-child {
+  color: var(--ink);
+}
+.pf-table tbody tr:hover {
+  background: var(--surface-2);
+}

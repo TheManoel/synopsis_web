@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Activity, ChartCandlestick, FileText, FlaskConical, Gauge, Moon, Orbit, ScanSearch, Search, Server, Sigma, StickyNote, Sun, type LucideIcon } from 'lucide-react'
+import { Activity, BriefcaseBusiness, ChartCandlestick, FileText, FlaskConical, Gauge, Moon, Orbit, ScanSearch, Search, Server, Sigma, StickyNote, Sun, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { useSection } from '../lib/api'
@@ -37,7 +37,10 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   },
   {
     title: 'Laboratorio',
-    items: [{ to: '/strategy-lab', label: 'Strategy Lab', icon: FlaskConical }],
+    items: [
+      { to: '/strategy-lab', label: 'Strategy Lab', icon: FlaskConical },
+      { to: '/portfolio', label: 'Portfolio', icon: BriefcaseBusiness },
+    ],
   },
   {
     title: 'Sistema',

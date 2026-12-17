@@ -18,10 +18,14 @@ const METRICS: { key: keyof PerformanceSummary; label: string; fmt: (v: number |
   { key: 'total_return_pct', label: 'Rentabilidad total', fmt: (v) => fmtPct(v, 0), hint: 'Del primer al último día, neta de costes.' },
   { key: 'max_drawdown_pct', label: 'Caída máxima', fmt: pct1, hint: 'La mayor caída del capital desde un máximo previo.' },
   { key: 'sharpe', label: 'Sharpe', fmt: num2, hint: 'Media / desviación de la rentabilidad diaria, anualizada (√252), sin tipo libre de riesgo. Cuenta los días en liquidez.' },
-  { key: 'exposure_pct', label: 'Tiempo invertido', fmt: (v) => (v == null ? DASH : `${fmtNum(v, 0)}%`), hint: 'Porcentaje medio del capital en el mercado.' },
+  { key: 'exposure_pct', label: 'Exposición media', fmt: (v) => (v == null ? DASH : `${fmtNum(v, 0)}%`), hint: 'Porcentaje medio del capital en el mercado.' },
 ]
 
-function Comparison({ r }: { r: Backtest }) {
+type Performance = Pick<Backtest, 'strategy_label'|'strategy'|'benchmark'|'benchmark_label'|'years'> & {
+  series: Pick<Backtest['series'], 'dates'|'equity'|'benchmark_equity'|'drawdown'|'benchmark_drawdown'>
+}
+
+export function Comparison({ r, reference = 'C&M' }: { r: Performance; reference?:string }) {
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       {METRICS.map((m) => (
@@ -34,7 +38,7 @@ function Comparison({ r }: { r: Backtest }) {
           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-3">
             <span className="h-[3px] w-3 rounded-full bg-ink-3" aria-hidden />
             <span className="num">{r.benchmark ? m.fmt(r.benchmark[m.key]) : DASH}</span>
-            <span title={r.benchmark_label}>C&amp;M</span>
+            <span title={r.benchmark_label}>{reference}</span>
           </div>
         </div>
       ))}
@@ -50,7 +54,7 @@ const SCALES: { value: Scale; label: string }[] = [
   { value: 'linear', label: 'Lineal' },
 ]
 
-function EquityCard({ r }: { r: Backtest }) {
+export function EquityCard({ r, reference='Comprar y mantener' }: { r: Performance; reference?:string }) {
   const [scale, setScale] = useState<Scale>('log')
   const panes = useMemo<PaneSpec[]>(() => {
     const s = r.series
@@ -60,7 +64,7 @@ function EquityCard({ r }: { r: Backtest }) {
         stretch: 2.2,
         series: [
           { type: 'line', id: 'eq', label: r.strategy_label, data: column(s.dates, s.equity), color: 'var(--s1)', format: (v) => fmtNum(v, 1) },
-          { type: 'line', id: 'bh', label: 'Comprar y mantener', data: column(s.dates, s.benchmark_equity), color: 'var(--ink-3)', width: 1, format: (v) => fmtNum(v, 1) },
+          { type: 'line', id: 'bh', label: reference, data: column(s.dates, s.benchmark_equity), color: 'var(--ink-3)', width: 1, format: (v) => fmtNum(v, 1) },
         ],
       },
       {
@@ -68,11 +72,11 @@ function EquityCard({ r }: { r: Backtest }) {
         levels: [{ value: 0 }],
         series: [
           { type: 'line', id: 'dd', label: 'Caída', data: column(s.dates, s.drawdown), color: 'var(--s1)', width: 1, format: pct1 },
-          { type: 'line', id: 'dd_bh', label: 'Caída C&M', data: column(s.dates, s.benchmark_drawdown), color: 'var(--ink-3)', width: 1, format: pct1 },
+          { type: 'line', id: 'dd_bh', label: 'Caída ' + reference, data: column(s.dates, s.benchmark_drawdown), color: 'var(--ink-3)', width: 1, format: pct1 },
         ],
       },
     ]
-  }, [r, scale])
+  }, [r, scale, reference])
   return (
     <Card
       title="Curva de capital"
@@ -210,7 +214,7 @@ export function Signed({ v }: { v: number | null }) {
   return <span className={clsx(v != null && v > 0 && 'text-up', v != null && v < 0 && 'text-down')}>{pct1(v)}</span>
 }
 
-function YearsCard({ r }: { r: Backtest }) {
+export function YearsCard({ r, reference='C&M' }: { r: Performance; reference?:string }) {
   const rows = [...r.years].reverse()
   return (
     <Card title="Año a año" subtitle="El primer y el último año pueden ser parciales." bodyClassName="p-0">
@@ -220,8 +224,8 @@ function YearsCard({ r }: { r: Backtest }) {
             <tr className="text-[11px] text-ink-3">
               <th className="px-4 py-2 text-left font-medium">Año</th>
               <th className="px-2 py-2 text-right font-medium">Estrategia</th>
-              <th className="px-2 py-2 text-right font-medium">C&amp;M</th>
-              <th className="px-2 py-2 text-right font-medium" title="Estrategia menos comprar y mantener">Exceso</th>
+              <th className="px-2 py-2 text-right font-medium">{reference}</th>
+              <th className="px-2 py-2 text-right font-medium" title={'Estrategia menos ' + reference}>Exceso</th>
               <th className="px-4 py-2 text-right font-medium" title="Caída máxima de la estrategia dentro del año">Caída máx.</th>
             </tr>
           </thead>

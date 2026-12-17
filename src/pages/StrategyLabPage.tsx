@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import clsx from 'clsx'
 import { FlaskConical, LoaderCircle, Pencil, Play, Plus, Save, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -1045,6 +1046,7 @@ export function StrategyLabPage() {
         title="Strategy Lab"
         subtitle="Estrategias definidas por reglas y su backtest: en un activo frente a comprarlo y mantenerlo, o en un universo entero como cartera."
       >
+        <Link className="rounded-lg border border-line-strong px-3 py-2 text-xs text-accent" to="/portfolio">Combinar estrategias en Portfolio →</Link>
         <Pill tone="neutral" title="Plantillas del core y estrategias guardadas desde el editor de reglas">
           <FlaskConical size={12} aria-hidden /> {cat.data ? strategyCount(cat.data) : '…'}
         </Pill>
