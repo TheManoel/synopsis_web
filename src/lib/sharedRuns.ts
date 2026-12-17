@@ -51,6 +51,8 @@ export type Session = {
   /** At the open. */
   orders: Order[]
   fills: Fill[]
+  dividends: number
+  interest: number
 }
 
 /** `PathPerformance` of the core's simulator. `equity` (base 100) and `drawdown` follow the sessions. */
@@ -73,6 +75,8 @@ export type Account = {
   sessions: Session[]
   path: PathPerformance
   costs: number
+  dividends: number
+  interest: number
   /** One-sided, accumulated over the whole period. */
   turnover_pct: number
   /** Result of each active participation, net of costs, by its name. */
@@ -96,6 +100,9 @@ export type SharedRequest = {
   currency: 'EUR' | 'USD'
   start: string
   as_of: string
+  cash_rate_pct: number
+  distributions: boolean
+  calendar: 'strict' | 'common'
 }
 
 export type SharedRun = {

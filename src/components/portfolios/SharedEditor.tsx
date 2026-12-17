@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Plus, Save, Trash2 } from 'lucide-react'
-import { useStrategyLabCatalog } from '../../lib/api'
+import { useStrategyLabCatalog, useLabUniverses } from '../../lib/api'
 import { portfolios, type Binding } from '../../lib/portfolios'
 import {
   emptyStrategy,
@@ -21,8 +21,12 @@ import '../../pages/portfolios.css'
 
 const short = (id: string) => id.slice(0, 8)
 const versionLabel = (v: Version) => v.strategy.name + ' · ' + short(v.id)
-const rulesLabel = (s: Strategy) => (s.binding ? s.binding.label || s.binding.strategy_id : 'Asignación fija')
-const targetsLabel = (s: Strategy) => s.targets.map((t) => t.key.split('@')[0] + ' ' + t.weight_pct + ' %').join(' · ')
+const rulesLabel = (s: Strategy) =>
+  s.ranking ? 'Ranking de precio' : s.binding ? s.binding.label || s.binding.strategy_id : 'Asignación fija'
+const targetsLabel = (s: Strategy) =>
+  s.ranking
+    ? s.ranking.candidates.join(' · ')
+    : s.targets.map((t) => t.key.split('@')[0] + ' ' + t.weight_pct + ' %').join(' · ')
 
 function IconButton({
   label,
@@ -116,11 +120,11 @@ function StrategyDraft({
   discard: () => void
 }) {
   const catalog = useStrategyLabCatalog()
-  const { binding, targets } = value
+  const { binding, targets, ranking } = value
+  const universes = useLabUniverses()
   const template = catalog.data?.strategies.find((t) => t.id === binding?.strategy_id)
   const patch = (p: Partial<Strategy>) => change({ ...value, ...p })
-  const addTarget = (key: string) =>
-    patch({ targets: [...targets, { key, weight_pct: targets.length ? '0' : '100' }] })
+  const addTarget = (key: string) => patch({ targets: [...targets, { key, weight_pct: targets.length ? '0' : '100' }] })
 
   /** Frozen rules accept no parameters: go back to the catalog's, keeping the values that still exist. */
   function unfreeze(frozen: Binding) {
@@ -169,44 +173,137 @@ function StrategyDraft({
             onChange={(e) => patch({ thesis: e.target.value })}
           />
         </label>
-        <StrategyPicker value={binding} change={(b) => patch({ binding: b })} />
-        {binding?.rules && template && (
-          <button type="button" className="text-accent" onClick={() => unfreeze(binding)}>
-            Editar parámetros con las reglas actuales del catálogo
-          </button>
-        )}
-        <div>
-          <p className="mb-2 text-ink-3">Activos y pesos dentro de la estrategia · total requerido 100 %</p>
-          {targets.map((t, i) => (
-            <div key={i} className="my-1 flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate">{t.key}</span>
-              <PercentInput
-                label={'Peso interno de ' + t.key}
-                value={t.weight_pct}
-                onChange={(weight_pct) =>
-                  patch({ targets: targets.map((item, j) => (j === i ? { ...item, weight_pct } : item)) })
-                }
+        <label className="block">
+          Método
+          <select
+            className="pf-input mt-1 w-full"
+            value={ranking ? 'rank' : 'rules'}
+            onChange={(e) => {
+              if (e.target.value === 'rank')
+                patch({
+                  ranking: {
+                    size: 1,
+                    keep: 1,
+                    lookback: 63,
+                    universe: null,
+                    candidates: targets.map((t) => t.key).filter((k) => !k.startsWith('CASH@')),
+                  },
+                  binding: null,
+                  targets: [],
+                })
+              else patch({ ranking: null, targets: ranking?.candidates.map((key) => ({ key, weight_pct: '0' })) ?? [] })
+            }}
+          >
+            <option value="rules">Asignación fija o reglas de Strategy Lab</option>
+            <option value="rank">Ranking de variación del precio</option>
+          </select>
+        </label>
+        {ranking ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <NumberField
+                label="Ventana (sesiones)"
+                min={1}
+                max={1260}
+                value={ranking.lookback}
+                onChange={(lookback) => patch({ ranking: { ...ranking, lookback } })}
               />
-              <IconButton
-                danger
-                label={'Quitar ' + t.key}
-                onClick={() => patch({ targets: targets.filter((_, j) => j !== i) })}
-              >
-                <Trash2 size={14} />
-              </IconButton>
+              <NumberField
+                label="N.º de posiciones"
+                min={1}
+                max={350}
+                value={ranking.size}
+                onChange={(size) => patch({ ranking: { ...ranking, size } })}
+              />
+              <NumberField
+                label="Conservar hasta puesto"
+                min={1}
+                max={350}
+                value={ranking.keep}
+                onChange={(keep) => patch({ ranking: { ...ranking, keep } })}
+              />
             </div>
-          ))}
-          <div className="mt-2 space-y-2">
-            <SymbolSearch placeholder="Añadir activo…" onPick={(hit) => addTarget(hit.key)} />
-            <div className="flex flex-wrap gap-3 text-accent">
-              {['EUR', 'USD'].map((c) => (
-                <button type="button" key={c} onClick={() => addTarget('CASH@' + c)}>
-                  + Efectivo {c}
+            <label className="block">
+              Filtro de pertenencia histórica
+              <select
+                className="pf-input mt-1 w-full"
+                value={ranking.universe ?? ''}
+                onChange={(e) => patch({ ranking: { ...ranking, universe: e.target.value || null } })}
+              >
+                <option value="">Todos los candidatos de la lista</option>
+                {universes.data?.universes.map((u) => (
+                  <option key={u.code} value={u.code}>
+                    {u.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {universes.error && <ErrorState error={universes.error} />}
+            <p>
+              En cada evaluación se ordenan los candidatos elegibles y se reparten a partes iguales los puestos. La
+              ventana se forma dentro del periodo simulado.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {ranking.candidates.map((k, i) => (
+                <button
+                  type="button"
+                  className="pf-button"
+                  key={i}
+                  onClick={() =>
+                    patch({ ranking: { ...ranking, candidates: ranking.candidates.filter((_, j) => i !== j) } })
+                  }
+                >
+                  {k} ×
                 </button>
               ))}
             </div>
+            <SymbolSearch
+              placeholder="Añadir candidato…"
+              onPick={(hit) => patch({ ranking: { ...ranking, candidates: [...ranking.candidates, hit.key] } })}
+            />
           </div>
-        </div>
+        ) : (
+          <>
+            <StrategyPicker value={binding} change={(b) => patch({ binding: b })} />
+            {binding?.rules && template && (
+              <button type="button" className="text-accent" onClick={() => unfreeze(binding)}>
+                Editar parámetros con las reglas actuales del catálogo
+              </button>
+            )}
+            <div>
+              <p className="mb-2 text-ink-3">Activos y pesos dentro de la estrategia · total requerido 100 %</p>
+              {targets.map((t, i) => (
+                <div key={i} className="my-1 flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate">{t.key}</span>
+                  <PercentInput
+                    label={'Peso interno de ' + t.key}
+                    value={t.weight_pct}
+                    onChange={(weight_pct) =>
+                      patch({ targets: targets.map((item, j) => (j === i ? { ...item, weight_pct } : item)) })
+                    }
+                  />
+                  <IconButton
+                    danger
+                    label={'Quitar ' + t.key}
+                    onClick={() => patch({ targets: targets.filter((_, j) => j !== i) })}
+                  >
+                    <Trash2 size={14} />
+                  </IconButton>
+                </div>
+              ))}
+              <div className="mt-2 space-y-2">
+                <SymbolSearch placeholder="Añadir activo…" onPick={(hit) => addTarget(hit.key)} />
+                <div className="flex flex-wrap gap-3 text-accent">
+                  {['EUR', 'USD'].map((c) => (
+                    <button type="button" key={c} onClick={() => addTarget('CASH@' + c)}>
+                      + Efectivo {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
         {error && <Warnings items={[error.message]} />}
         <div className="flex flex-wrap gap-2 border-t border-line pt-3">
           <button type="button" className="pf-button pf-primary" onClick={() => save(true)}>
@@ -336,13 +433,15 @@ export function SharedEditor({ plan, onChange }: { plan: SharedPlan; onChange: (
         ...assignments,
         {
           ...a,
-          name: freeName(a.name, assignments.map((x) => x.name)),
+          name: freeName(
+            a.name,
+            assignments.map((x) => x.name),
+          ),
           priority: Math.max(0, ...assignments.map((x) => x.priority || 0)) + 1,
         },
       ],
     })
-  const addVersion = (v: Version) =>
-    append({ name: v.strategy.name, version: v.id, budget_pct: '10', active: true })
+  const addVersion = (v: Version) => append({ name: v.strategy.name, version: v.id, budget_pct: '10', active: true })
 
   const saveStrategy = useMutation({
     mutationFn: (v: { strategy: Strategy; add: boolean }) => sharedPlans.saveStrategy(v.strategy),
@@ -407,7 +506,10 @@ export function SharedEditor({ plan, onChange }: { plan: SharedPlan; onChange: (
             />
           </label>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="min-w-28 flex-1" title="Exposición máxima a un mismo activo sumando todas las estrategias">
+            <label
+              className="min-w-28 flex-1"
+              title="Exposición máxima a un mismo activo sumando todas las estrategias"
+            >
               Máximo por activo (%)
               <input
                 className="pf-input mt-1 w-full"
@@ -485,7 +587,9 @@ export function SharedEditor({ plan, onChange }: { plan: SharedPlan; onChange: (
                   onChange={(e) => setPickedClassic(e.target.value)}
                 >
                   <option value="">
-                    {classic.data && !classic.data.strategies.length ? 'Sin planes clásicos' : 'Plan clásico con cestas…'}
+                    {classic.data && !classic.data.strategies.length
+                      ? 'Sin planes clásicos'
+                      : 'Plan clásico con cestas…'}
                   </option>
                   {classic.data?.strategies.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -560,9 +664,7 @@ export function SharedEditor({ plan, onChange }: { plan: SharedPlan; onChange: (
             </p>
           )}
           {library.isPending && <Skeleton className="h-20" />}
-          {library.data && !versions.length && (
-            <p className="text-xs text-ink-3">Aún no hay estrategias guardadas.</p>
-          )}
+          {library.data && !versions.length && <p className="text-xs text-ink-3">Aún no hay estrategias guardadas.</p>}
           <div className="scroll-thin max-h-80 overflow-y-auto">
             {versions.map((v) => (
               <div key={v.id} className="flex items-center gap-2 border-t border-line py-2 text-xs first:border-t-0">

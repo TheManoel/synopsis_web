@@ -14,7 +14,16 @@ type RunHeader = Pick<SharedRun, 'id' | 'generated_at' | 'methodology' | 'spec'>
 const path = '/portfolios/shared/runs'
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
 function defaults(): SharedRequest {
-  return { plan: emptyPlan(), currency: 'USD', capital: 100000, start: '2020-01-02', as_of: today() }
+  return {
+    plan: emptyPlan(),
+    currency: 'USD',
+    capital: 100000,
+    start: '2020-01-02',
+    as_of: today(),
+    cash_rate_pct: 0,
+    distributions: false,
+    calendar: 'strict',
+  }
 }
 
 export function SharedPortfolioPage() {
@@ -65,45 +74,147 @@ export function SharedPortfolioPage() {
         <button type="button" className="pf-button" aria-pressed={!runId} onClick={() => navigate('/portfolio')}>
           Editar plan
         </button>
-        <select className="pf-input min-w-0 max-w-full text-xs" aria-label="Informes archivados"
-          value={runId ?? ''} onChange={(e) => navigate('/portfolio/' + e.target.value)}>
+        <select
+          className="pf-input min-w-0 max-w-full text-xs"
+          aria-label="Informes archivados"
+          value={runId ?? ''}
+          onChange={(e) => navigate('/portfolio/' + e.target.value)}
+        >
           <option value="">Informes archivados…</option>
           {history.data?.runs.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.spec.plan.name} · {r.spec.start} – {r.spec.as_of} · {r.spec.currency} · {r.id.slice(0,8)}
+              {r.spec.plan.name} · {r.spec.start} – {r.spec.as_of} · {r.spec.currency} · {r.id.slice(0, 8)}
             </option>
           ))}
         </select>
         {runId && report.data && (
-          <button type="button" className="pf-button" onClick={() => {
-            patch(report.data.spec)
-            navigate('/portfolio')
-          }}><Copy size={14}/> Usar esta configuración</button>
+          <button
+            type="button"
+            className="pf-button"
+            onClick={() => {
+              patch(report.data.spec)
+              navigate('/portfolio')
+            }}
+          >
+            <Copy size={14} /> Usar esta configuración
+          </button>
         )}
       </div>
-      {history.error && <ErrorState error={history.error}/>}
-      {history.data && <Warnings items={history.data.warnings}/>}
+      {history.error && <ErrorState error={history.error} />}
+      {history.data && <Warnings items={history.data.warnings} />}
       {runId ? (
-        report.error ? <ErrorState error={report.error}/> : report.data ? (
-          <SharedReport key={runId} run={report.data}/>
-        ) : <Skeleton className="h-80"/>
+        report.error ? (
+          <ErrorState error={report.error} />
+        ) : report.data ? (
+          <SharedReport key={runId} run={report.data} />
+        ) : (
+          <Skeleton className="h-80" />
+        )
       ) : (
-        <fieldset className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_350px]" disabled={simulate.isPending}>
-          <div className="min-w-0"><SharedEditor plan={spec.plan} onChange={(plan) => patch({plan})}/></div>
-          <Card className="xl:sticky xl:top-4" title="Backtest conjunto" subtitle="Cada ejecución guarda un informe independiente.">
+        <fieldset
+          className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_350px]"
+          disabled={simulate.isPending}
+        >
+          <div className="min-w-0">
+            <SharedEditor plan={spec.plan} onChange={(plan) => patch({ plan })} />
+          </div>
+          <Card
+            className="xl:sticky xl:top-4"
+            title="Backtest conjunto"
+            subtitle="Cada ejecución guarda un informe independiente."
+          >
             <div className="grid grid-cols-2 gap-3 text-xs text-ink-2">
-              <label>Capital inicial<input className="pf-input mt-1 w-full" type="number" step="any" min="0"
-                value={Number.isFinite(spec.capital) ? spec.capital : ''} onChange={(e)=>patch({capital:e.target.valueAsNumber})}/></label>
-              <label>Moneda base<select className="pf-input mt-1 w-full" value={spec.currency}
-                onChange={(e)=>patch({currency:e.target.value as SharedRequest['currency']})}><option>USD</option><option>EUR</option></select></label>
-              <label>Desde<input type="date" className="pf-input mt-1 w-full" value={spec.start} max={spec.as_of}
-                onChange={(e)=>patch({start:e.target.value})}/></label>
-              <label>Hasta<input type="date" className="pf-input mt-1 w-full" value={spec.as_of} max={today()}
-                onChange={(e)=>patch({as_of:e.target.value})}/></label>
-              <p className="col-span-2 leading-relaxed text-ink-3">Inicio en efectivo. Las reglas se evalúan al cierre y las órdenes se ejecutan en la apertura siguiente. La revisión restaura los pesos. Con 0 se omite la revisión periódica.</p>
-              <button type="button" className="pf-button pf-primary col-span-2 justify-center" disabled={!spec.plan.assignments.some((a) => a.active)}
-                onClick={()=>simulate.mutate(spec)}><Play size={14}/>{simulate.isPending?'Simulando…':'Ejecutar y guardar backtest'}</button>
-              {simulate.error && <div className="col-span-2"><ErrorState error={simulate.error}/></div>}
+              <label>
+                Capital inicial
+                <input
+                  className="pf-input mt-1 w-full"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={Number.isFinite(spec.capital) ? spec.capital : ''}
+                  onChange={(e) => patch({ capital: e.target.valueAsNumber })}
+                />
+              </label>
+              <label>
+                Moneda base
+                <select
+                  className="pf-input mt-1 w-full"
+                  value={spec.currency}
+                  onChange={(e) => patch({ currency: e.target.value as SharedRequest['currency'] })}
+                >
+                  <option>USD</option>
+                  <option>EUR</option>
+                </select>
+              </label>
+              <label>
+                Desde
+                <input
+                  type="date"
+                  className="pf-input mt-1 w-full"
+                  value={spec.start}
+                  max={spec.as_of}
+                  onChange={(e) => patch({ start: e.target.value })}
+                />
+              </label>
+              <label>
+                Hasta
+                <input
+                  type="date"
+                  className="pf-input mt-1 w-full"
+                  value={spec.as_of}
+                  max={today()}
+                  onChange={(e) => patch({ as_of: e.target.value })}
+                />
+              </label>
+              <label>
+                Interés anual (%)
+                <input
+                  className="pf-input mt-1 w-full"
+                  type="number"
+                  step="any"
+                  min="0"
+                  max="100"
+                  value={Number.isFinite(spec.cash_rate_pct) ? spec.cash_rate_pct : ''}
+                  onChange={(e) => patch({ cash_rate_pct: e.target.valueAsNumber })}
+                />
+              </label>
+              <label>
+                Calendario
+                <select
+                  className="pf-input mt-1 w-full"
+                  value={spec.calendar}
+                  onChange={(e) => patch({ calendar: e.target.value as SharedRequest['calendar'] })}
+                >
+                  <option value="strict">Estricto</option>
+                  <option value="common">Sesiones comunes</option>
+                </select>
+              </label>
+              <label className="col-span-2 flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={spec.distributions}
+                  onChange={(e) => patch({ distributions: e.target.checked })}
+                />{' '}
+                Abonar dividendos registrados en caja
+              </label>
+              <p className="col-span-2 leading-relaxed text-ink-3">
+                Inicio en efectivo. Las reglas se evalúan al cierre y las órdenes se ejecutan en la apertura siguiente.
+                La revisión restaura los pesos. Con 0 se omite la revisión periódica.
+              </p>
+              <button
+                type="button"
+                className="pf-button pf-primary col-span-2 justify-center"
+                disabled={!spec.plan.assignments.some((a) => a.active)}
+                onClick={() => simulate.mutate(spec)}
+              >
+                <Play size={14} />
+                {simulate.isPending ? 'Simulando…' : 'Ejecutar y guardar backtest'}
+              </button>
+              {simulate.error && (
+                <div className="col-span-2">
+                  <ErrorState error={simulate.error} />
+                </div>
+              )}
             </div>
           </Card>
         </fieldset>

@@ -61,9 +61,17 @@ function Heading({ run }: { run: SharedRun }) {
       actions={<Pill tone="accent">Cuenta compartida</Pill>}
     >
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
+        <span>
+          Dividendos {amount(run.account.dividends)} {currency}
+        </span>
+        <span>
+          Intereses {amount(run.account.interest)} {currency}
+        </span>
         <span>Máximo por activo {fmtNum(Number(plan.max_asset_pct), 2)} %</span>
         <span>Máximo {plan.max_positions} posiciones</span>
-        <span>{plan.review_sessions ? `Revisión cada ${plan.review_sessions} sesiones` : 'Sin revisión periódica'}</span>
+        <span>
+          {plan.review_sessions ? `Revisión cada ${plan.review_sessions} sesiones` : 'Sin revisión periódica'}
+        </span>
         <span>{fmtNum(plan.cost_bps, 1)} pb de coste por lado</span>
       </div>
       <details className="mt-3 text-xs text-ink-2">
@@ -182,7 +190,7 @@ function Strategies({ run }: { run: SharedRun }) {
                       <span className="font-medium">{a.name}</span>
                       <div className="mt-1 max-w-72 whitespace-normal text-[11px] text-ink-3">
                         {strategy
-                          ? `${strategy.name} · ${strategy.binding ? strategy.binding.label || strategy.binding.strategy_id : 'Asignación fija'}`
+                          ? `${strategy.name} · ${strategy.ranking ? 'Ranking' : strategy.binding ? strategy.binding.label || strategy.binding.strategy_id : 'Asignación fija'}`
                           : `Versión ${a.version.slice(0, 8)} sin definición en el informe`}
                       </div>
                     </td>
@@ -269,7 +277,15 @@ function AccountChart({ run, day, onPick }: { run: SharedRun; day: string; onPic
       },
       {
         series: [
-          { type: 'line', id: 'exposure', label: 'Exposición', data: data.exposure, color: 'var(--s2)', width: 1, format: share },
+          {
+            type: 'line',
+            id: 'exposure',
+            label: 'Exposición',
+            data: data.exposure,
+            color: 'var(--s2)',
+            width: 1,
+            format: share,
+          },
         ],
       },
     ],
@@ -557,7 +573,9 @@ function Journal({
           Patrimonio <strong className="text-ink">{amount(session.capital)}</strong> {currency}
         </span>
         <span>
-          Caja <strong className="text-ink">{amount(session.cash)}</strong> {currency}
+          Dividendos <strong className="text-ink">{amount(session.dividends)}</strong> {currency} · Intereses{' '}
+          <strong className="text-ink">{amount(session.interest)}</strong> {currency} · Caja{' '}
+          <strong className="text-ink">{amount(session.cash)}</strong> {currency}
         </span>
         <span>
           Exposición <strong className="text-ink">{share(session.exposure_pct)}</strong>
@@ -570,7 +588,9 @@ function Journal({
       {pending && (
         <Warnings
           className="mb-4"
-          items={['Última sesión del informe. Sus señales quedan pendientes de la apertura siguiente y no afectan al resultado.']}
+          items={[
+            'Última sesión del informe. Sus señales quedan pendientes de la apertura siguiente y no afectan al resultado.',
+          ]}
         />
       )}
       <div className="space-y-6">
@@ -615,7 +635,10 @@ function Report({ run }: { run: SharedRun }) {
   const { sessions } = run.account
   const [day, setDay] = useState(sessions[sessions.length - 1].day)
   // A holiday opens the last session before it, whose close was still standing.
-  const index = Math.max(0, sessions.findLastIndex((s) => s.day <= day))
+  const index = Math.max(
+    0,
+    sessions.findLastIndex((s) => s.day <= day),
+  )
   return (
     <div className="min-w-0 space-y-4">
       <Heading run={run} />

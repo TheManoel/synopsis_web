@@ -9,6 +9,7 @@ export type Strategy = {
   binding: Binding | null
   thesis: string
   evaluate_every: number
+  ranking?: { candidates: string[]; lookback: number; size: number; keep: number; universe: string | null } | null
 }
 /** Immutable: editing a strategy publishes another version. */
 export type Version = { id: string; strategy: Strategy }

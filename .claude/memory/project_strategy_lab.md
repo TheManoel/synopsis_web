@@ -152,3 +152,6 @@ configurar la asignación y abrir informes con diario. Las reglas se crean en St
 `SharedPortfolioPage.tsx` integra `SharedEditor` y `SharedReport` en `components/portfolios/`.
 Tipos en `lib/sharedPlans.ts` y `lib/sharedRuns.ts`. API del core en `/api/v2/portfolios/shared`.
 Mantener lectura de los planes clásicos y sus informes en `/carteras` y `/strategy-lab/carteras`.
+
+En shared-v2 el formulario añade dividendos, interés anual de la caja y modo de calendario.
+El editor de estrategia permite ranking equiponderado sobre lista explícita y filtro por membresía.
