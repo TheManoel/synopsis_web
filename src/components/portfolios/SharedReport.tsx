@@ -2,10 +2,12 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { DASH, fmtDate, fmtFullDateTime, fmtLevel, fmtNum, fmtPct, fmtSigned } from '../../lib/format'
-import type { Decision, Fill, Session, SharedRun } from '../../lib/sharedRuns'
+import type { Decision, Figures, Fill, Session, SharedRun } from '../../lib/sharedRuns'
 import { symbolPath } from '../../lib/symbolNav'
 import { TimeChart, type PaneSpec } from '../charts/TimeChart'
 import { Card, Pill, Segmented, Stat, Warnings } from '../ui'
+import { WeightTable } from './WeightTable'
+import { rulesLabel, targetsLabel } from '../../lib/sharedPlans'
 import '../../pages/portfolios.css'
 
 const share = (v: number) => fmtNum(v, 1) + ' %'
@@ -64,11 +66,9 @@ function Heading({ run }: { run: SharedRun }) {
     >
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
         <span>
-          Dividendos {amount(run.account.dividends)} {currency}
+          {run.spec.distributions ? 'Dividendos incluidos' : 'Sin dividendos'} · {currency}
         </span>
-        <span>
-          Intereses {amount(run.account.interest)} {currency}
-        </span>
+        <span>Tipo de caja {run.spec.cash_rate_pct} % anual</span>
         <span>Máximo por activo {fmtNum(Number(plan.max_asset_pct), 2)} %</span>
         <span>Máximo {plan.max_positions} posiciones</span>
         <span>
@@ -152,6 +152,281 @@ function Summary({ run }: { run: SharedRun }) {
   )
 }
 
+const ticker = (key: string) => key.split('@')[0]
+
+/** Does the plan beat the simplest alternative: the same money in an index fund, untouched? */
+function AgainstIndex({ run }: { run: SharedRun }) {
+  const b = run.benchmark
+  if (!b)
+    return (
+      <Card title="Frente a comprar y mantener SPY">
+        <p className="text-xs text-ink-3">
+          Este informe no incluye la comparación. Si es anterior a ella, pulsa «Usar esta configuración» y ejecútalo
+          de nuevo. Si no, el motivo figura en los avisos.
+        </p>
+      </Card>
+    )
+  const { currency, distributions, snapshot } = run.spec
+  const name = ticker(b.key)
+  const points = (v: number | null) => fmtSigned(v, 2, ' pp')
+  const rows: {
+    label: string
+    key: keyof Figures
+    format: (v: number | null) => string
+    gap: (v: number | null) => string
+  }[] = [
+    { label: 'Patrimonio final ' + currency, key: 'capital', format: (v) => fmtNum(v, 2), gap: (v) => fmtSigned(v) },
+    { label: 'Rentabilidad total', key: 'total_return_pct', format: fmtPct, gap: points },
+    { label: 'Anual (CAGR)', key: 'cagr_pct', format: fmtPct, gap: points },
+    { label: 'Caída máxima', key: 'max_drawdown_pct', format: fmtPct, gap: points },
+    { label: 'Sharpe', key: 'sharpe', format: (v) => fmtNum(v, 2), gap: (v) => fmtSigned(v) },
+  ]
+  return (
+    <Card
+      title={'Frente a comprar y mantener ' + name}
+      subtitle={`Del ${fmtDate(b.dates[0])} al ${fmtDate(b.dates[b.dates.length - 1])} · mismo dinero, moneda y coste por lado.`}
+    >
+      <div className="scroll-thin overflow-x-auto">
+        <table className="pf-table">
+          <thead>
+            <tr>
+              <th>Medida</th>
+              <th>Plan</th>
+              <th>{name}</th>
+              <th>Diferencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>{r.label}</td>
+                <td>{r.format(b.plan[r.key])}</td>
+                <td>{r.format(b.hold[r.key])}</td>
+                <td className={'font-semibold ' + signColor(b.difference[r.key] ?? undefined)}>
+                  {r.gap(b.difference[r.key])}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-ink-3">
+        En verde, el plan mejora al índice. En la caída máxima, una diferencia positiva significa que el plan cayó
+        menos.{' '}
+        {snapshot
+          ? `${name} parte ya invertido al cierre de la foto y recibe las mismas aportaciones y retiradas.`
+          : `${name} se compra en la primera apertura y no se vende.`}{' '}
+        {distributions
+          ? `Los dividendos de ${name} se reinvierten.`
+          : 'Ninguno de los dos cuenta dividendos. Actívalos en la simulación para comparar la rentabilidad completa.'}
+      </p>
+    </Card>
+  )
+}
+
+function Reconciliation({ run, onPick }: { run: SharedRun; onPick: (day: string) => void }) {
+  const { breakdown: b, account: a, spec: s } = run
+  const first = a.sessions[0],
+    last = a.sessions[a.sessions.length - 1]
+  const limited = a.sessions.flatMap((session) =>
+    session.fills
+      .filter((f) => f.reason === 'caja insuficiente en apertura')
+      .map((f) => ({ day: session.day, fill: f })),
+  )
+  function jump(day: string) {
+    onPick(day)
+    document.getElementById('diario')?.scrollIntoView({ block: 'start' })
+  }
+  return (
+    <Card
+      title={'Cómo se obtiene el resultado · ' + s.currency}
+      subtitle={
+        'Del ' +
+        fmtDate(first.day) +
+        ' al ' +
+        fmtDate(last.day) +
+        ' · ' +
+        b.days +
+        ' días naturales. El rendimiento se mide sobre toda la cuenta, incluida la caja.'
+      }
+    >
+      <div className="space-y-4 text-xs leading-relaxed text-ink-2">
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ['Capital inicial', amount(first.capital)],
+            ['Aportaciones netas', fmtSigned(a.net_flows)],
+            ['Precios y divisas', fmtSigned(b.market)],
+            ['Costes descontados', '−' + amount(a.costs)],
+            ['Dividendos', s.distributions ? fmtSigned(a.dividends) : 'Excluidos'],
+            ['Intereses de caja', fmtSigned(a.interest)],
+            ['Resultado neto', fmtSigned(b.net)],
+            ['Capital final', amount(last.capital)],
+          ].map(([label, value]) => (
+            <div key={label} className="border-l border-line pl-3">
+              <dt>{label}</dt>
+              <dd className="num font-semibold text-ink">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p>
+          {s.snapshot
+            ? 'Se encadenan los rendimientos diarios descontando los flujos al cierre.'
+            : 'Rentabilidad total = ' +
+              amount(last.capital) +
+              ' / ' +
+              amount(first.capital) +
+              ' − 1 = ' +
+              fmtPct(a.path.total_return_pct) +
+              '.'}{' '}
+          El CAGR anualiza el rendimiento acumulado a razón de 365,25 días por año. Al entrar de nuevo se aplica el
+          presupuesto al patrimonio de ese momento. Entre revisiones el peso puede variar.
+        </p>
+        <WeightTable data={b.weights} />
+        {b.investments.length ? (
+          <Section title="Periodos invertidos por activo" empty={false}>
+            <table className="pf-table">
+              <thead>
+                <tr>
+                  <th>Activo</th>
+                  <th>Desde</th>
+                  <th>Hasta</th>
+                  <th>Inicio y compras</th>
+                  <th>Ventas</th>
+                  <th>Saldo invertido</th>
+                  <th>Costes</th>
+                  <th>Neto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.investments.map((row) => (
+                  <tr key={row.key + row.start}>
+                    <td>{row.key}</td>
+                    <td>
+                      <button className="text-accent" onClick={() => jump(row.start)}>
+                        {fmtDate(row.start)}
+                      </button>
+                    </td>
+                    <td>
+                      <button className="text-accent" onClick={() => jump(row.end)}>
+                        {row.open ? 'Abierta · ' : ''}
+                        {fmtDate(row.end)}
+                      </button>
+                    </td>
+                    <td>{amount(row.purchases)}</td>
+                    <td>{amount(row.sales)}</td>
+                    <td>{amount(row.value)}</td>
+                    <td>{amount(row.costs)}</td>
+                    <td className={signColor(row.net)}>{fmtSigned(row.net)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-2 text-ink-3">
+              Cada fila reúne las operaciones de todas las estrategias mientras la cuenta mantiene el activo. Neto
+              = ventas + saldo − valor inicial y compras − costes. Los dividendos y los intereses se suman aparte.
+              Pulsa una fecha para ver la ejecución.
+            </p>
+          </Section>
+        ) : (
+          <p>La cuenta permaneció en efectivo durante todo el periodo.</p>
+        )}
+        {!!limited.length && (
+          <details className="border-t border-line pt-3">
+            <summary className="cursor-pointer font-semibold text-warn">
+              Compras reducidas por caja insuficiente en apertura · {limited.length}
+            </summary>
+            <p className="my-2">
+              La cuenta calcula lo que falta para alcanzar cada objetivo al precio de apertura. Usa la caja y las
+              ventas netas de costes. Atiende primero el número de prioridad más bajo y desempata por nombre.
+              Dentro de una lista de pesos sigue el orden de las claves. Una compra puede agotar lo disponible.
+            </p>
+            <Section title={'Importes de compra con costes y cruces · ' + s.currency} empty={false}>
+              <table className="pf-table">
+                <thead>
+                  <tr>
+                    <th>Apertura</th>
+                    <th>Estrategia</th>
+                    <th>Prioridad</th>
+                    <th>Activo</th>
+                    <th>Solicitado</th>
+                    <th>Financiado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {limited.map(({ day, fill: f }) => (
+                    <tr key={day + f.assignment + f.key}>
+                      <td>
+                        <button className="text-accent" onClick={() => jump(day)}>
+                          {fmtDate(day)}
+                        </button>
+                      </td>
+                      <td>{f.assignment}</td>
+                      <td>{s.plan.assignments.find((a) => a.name === f.assignment)?.priority}</td>
+                      <td>{f.key}</td>
+                      <td>{fmtNum(f.requested_buy)}</td>
+                      <td>{fmtNum(f.funded_buy)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Section>
+            {limited.some((x) => x.fill.requested_buy == null) && (
+              <p>
+                El guion indica que el archivo no conserva el precio de apertura necesario para recuperar el
+                importe.
+              </p>
+            )}
+          </details>
+        )}
+        {s.plan.assignments.some((a) => a.active && run.strategies[a.version].binding) && (
+          <div className="space-y-2 border-t border-line pt-3">
+            <h4 className="font-semibold text-ink">Contrastar reglas con Strategy Lab</h4>
+            <p>
+              Se copian las reglas guardadas, las fechas solicitadas, la apertura siguiente y el coste por lado.
+              Strategy Lab vuelve a calcular con los precios disponibles, en moneda local, al 100 %, cada sesión y
+              sin dividendos, intereses ni reajustes del plan.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {s.plan.assignments
+                .filter((a) => a.active)
+                .map((a) => {
+                  const st = run.strategies[a.version],
+                    b = st.binding
+                  return (
+                    b?.rules &&
+                    st.targets
+                      .filter((t) => !t.key.startsWith('CASH@'))
+                      .map((t) => (
+                        <Link
+                          key={a.name + t.key}
+                          className="pf-button"
+                          to="/strategy-lab"
+                          state={{
+                            binding: b,
+                            comparison: {
+                              rules: b.rules,
+                              label: b.label,
+                              instrument: t.key,
+                              start: s.start,
+                              end: s.as_of,
+                              entry_point: 'open_t1',
+                              cost_bps: s.plan.cost_bps,
+                            },
+                          }}
+                        >
+                          {b.label || b.strategy_id} · {t.key} →
+                        </Link>
+                      ))
+                  )
+                })}
+            </div>
+          </div>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function Strategies({ run }: { run: SharedRun }) {
   const { plan, currency } = run.spec
   const { contributions, path } = run.account
@@ -165,7 +440,10 @@ function Strategies({ run }: { run: SharedRun }) {
       subtitle={`El plan completo rinde ${fmtPct(path.total_return_pct)} en el periodo.`}
     >
       {missing.length > 0 && (
-        <Warnings className="mb-3" items={['Sin comparación para ' + missing.map((a) => a.name).join(', ') + '.']} />
+        <Warnings
+          className="mb-3"
+          items={['Sin comparación para ' + missing.map((a) => a.name).join(', ') + '.']}
+        />
       )}
       {active.length ? (
         <div className="scroll-thin overflow-x-auto">
@@ -176,7 +454,8 @@ function Strategies({ run }: { run: SharedRun }) {
                 <th>Prioridad</th>
                 <th>Presupuesto</th>
                 <th>Contribución {currency}</th>
-                <th>Aislada</th>
+                <th>Sola al 100 %</th>
+                <th>CAGR al 100 %</th>
                 <th>Plan sin ella</th>
                 <th>Diferencia pp</th>
               </tr>
@@ -189,10 +468,13 @@ function Strategies({ run }: { run: SharedRun }) {
                 return (
                   <tr key={a.name}>
                     <td>
-                      <span className="font-medium">{a.name}</span>
+                      <span className="font-medium">{strategy?.name ?? a.name}</span>
+                      {strategy && strategy.name !== a.name && (
+                        <div className="text-ink-3">Alias en el diario original · {a.name}</div>
+                      )}
                       <div className="mt-1 max-w-72 whitespace-normal text-[11px] text-ink-3">
                         {strategy
-                          ? `${strategy.name} · ${strategy.ranking ? 'Ranking' : strategy.binding ? strategy.binding.label || strategy.binding.strategy_id : 'Asignación fija'}`
+                          ? `${rulesLabel(strategy)} · ${targetsLabel(strategy)}`
                           : `Versión ${a.version.slice(0, 8)} sin definición en el informe`}
                       </div>
                     </td>
@@ -200,6 +482,7 @@ function Strategies({ run }: { run: SharedRun }) {
                     <td>{fmtNum(Number(a.budget_pct), 2)} %</td>
                     <td className={signColor(contribution)}>{fmtSigned(contribution)}</td>
                     <td>{fmtPct(c?.standalone_pct)}</td>
+                    <td>{fmtPct(c?.standalone_cagr_pct)}</td>
                     <td>{fmtPct(c?.without_pct)}</td>
                     <td className={signColor(c?.difference_pp)}>{fmtSigned(c?.difference_pp)}</td>
                   </tr>
@@ -213,20 +496,22 @@ function Strategies({ run }: { run: SharedRun }) {
       )}
       <ul className="mt-3 space-y-1 text-xs leading-relaxed text-ink-3">
         <li>
-          <strong className="font-medium text-ink-2">Contribución.</strong> Resultado de lo que ejecutó dentro de la
-          cuenta, neto de costes.
+          <strong className="font-medium text-ink-2">Contribución.</strong> Resultado de lo que ejecutó dentro de
+          la cuenta, neto de costes.
         </li>
         <li>
-          <strong className="font-medium text-ink-2">Aislada.</strong> La estrategia sola, con todo el capital y sin los
-          límites comunes del plan.
+          <strong className="font-medium text-ink-2">Sola al 100 %.</strong> La estrategia sola, con todo el
+          capital y sin los límites comunes del plan.
         </li>
         <li>
-          <strong className="font-medium text-ink-2">Diferencia.</strong> Plan completo menos el plan repetido sin ella,
-          con su presupuesto en caja. Las diferencias no se suman entre sí.
+          <strong className="font-medium text-ink-2">Diferencia.</strong> Plan completo menos el plan repetido sin
+          ella, con su presupuesto en caja. Las diferencias no se suman entre sí.
         </li>
       </ul>
       {inactive.length > 0 && (
-        <p className="mt-2 text-xs text-ink-3">Inactivas en este plan: {inactive.map((a) => a.name).join(', ')}.</p>
+        <p className="mt-2 text-xs text-ink-3">
+          Inactivas en este plan: {inactive.map((a) => a.name).join(', ')}.
+        </p>
       )}
     </Card>
   )
@@ -238,6 +523,17 @@ function AccountChart({ run, day, onPick }: { run: SharedRun; day: string; onPic
   const [scale, setScale] = useState<Scale>('linear')
   const { sessions, path } = run.account
   const { currency } = run.spec
+  const { benchmark } = run
+  const index = useMemo(() => {
+    if (!benchmark) return null
+    const column = (values: number[]) => benchmark.dates.map((time, i) => ({ time, value: values[i] }))
+    return {
+      name: ticker(benchmark.key),
+      capital: column(benchmark.capital),
+      drawdown: column(benchmark.drawdown),
+      relative: column(benchmark.relative),
+    }
+  }, [benchmark])
   const data = useMemo(
     () => ({
       capital: sessions.map((s) => ({ time: s.day, value: s.capital })),
@@ -261,8 +557,39 @@ function AccountChart({ run, day, onPick }: { run: SharedRun; day: string; onPic
             format: amount,
             markers: [{ time: day, position: 'aboveBar', shape: 'arrowDown', color: 'var(--accent)' }],
           },
+          ...(index
+            ? [
+                {
+                  type: 'line' as const,
+                  id: 'index',
+                  label: index.name + ' mantenido',
+                  data: index.capital,
+                  color: 'var(--ink-3)',
+                  width: 1 as const,
+                  format: amount,
+                },
+              ]
+            : []),
         ],
       },
+      ...(index
+        ? [
+            {
+              levels: [{ value: 100 }],
+              series: [
+                {
+                  type: 'line' as const,
+                  id: 'relative',
+                  label: `Plan / ${index.name} (base 100)`,
+                  data: index.relative,
+                  color: 'var(--s3)',
+                  width: 1 as const,
+                  format: (v: number) => fmtNum(v, 1),
+                },
+              ],
+            },
+          ]
+        : []),
       {
         levels: [{ value: 0 }],
         series: [
@@ -275,6 +602,19 @@ function AccountChart({ run, day, onPick }: { run: SharedRun; day: string; onPic
             width: 1,
             format: (v) => fmtPct(v, 1),
           },
+          ...(index
+            ? [
+                {
+                  type: 'line' as const,
+                  id: 'index_drawdown',
+                  label: 'Caída ' + index.name,
+                  data: index.drawdown,
+                  color: 'var(--ink-3)',
+                  width: 1 as const,
+                  format: (v: number) => fmtPct(v, 1),
+                },
+              ]
+            : []),
         ],
       },
       {
@@ -291,7 +631,7 @@ function AccountChart({ run, day, onPick }: { run: SharedRun; day: string; onPic
         ],
       },
     ],
-    [data, day, scale, currency],
+    [data, index, day, scale, currency],
   )
   const milestones = [
     { label: 'Máximo previo', day: path.peak },
@@ -301,7 +641,11 @@ function AccountChart({ run, day, onPick }: { run: SharedRun; day: string; onPic
   return (
     <Card
       title="Patrimonio, caída y exposición"
-      subtitle="Valores al cierre, netos de costes. Pulsa una fecha del gráfico para abrirla en el diario."
+      subtitle={
+        'Valores al cierre, netos de costes. ' +
+        (index ? `Plan / ${index.name} sube mientras el plan lo hace mejor que el índice. ` : '') +
+        'Pulsa una fecha del gráfico para abrirla en el diario.'
+      }
       actions={
         <Segmented
           size="sm"
@@ -334,7 +678,7 @@ function AccountChart({ run, day, onPick }: { run: SharedRun; day: string; onPic
           )}
         </div>
       )}
-      <TimeChart panes={panes} height={460} rangeKey={run.id} onPick={onPick} />
+      <TimeChart panes={panes} height={index ? 560 : 460} rangeKey={run.id} onPick={onPick} />
     </Card>
   )
 }
@@ -450,6 +794,12 @@ function Trades({ session, currency, observed }: { session: Session; currency: s
               <th>Activo</th>
               <th>Estrategia</th>
               <th>Movimiento</th>
+              {!observed && (
+                <>
+                  <th>Compra solicitada {currency}</th>
+                  <th>Financiada {currency}</th>
+                </>
+              )}
               <th>Unidades</th>
               <th>Coste {currency}</th>
               <th>Resultado</th>
@@ -463,6 +813,12 @@ function Trades({ session, currency, observed }: { session: Session; currency: s
                 </td>
                 <td>{f.assignment}</td>
                 <td>{movement(f)}</td>
+                {!observed && (
+                  <>
+                    <td>{fmtNum(f.requested_buy)}</td>
+                    <td>{fmtNum(f.funded_buy)}</td>
+                  </>
+                )}
                 <td>{fmtSigned(f.units, 4)}</td>
                 <td>{amount(f.cost)}</td>
                 <td className={f.reason === 'caja insuficiente en apertura' ? 'text-warn' : ''}>
@@ -513,7 +869,9 @@ const STOPS: Record<Stop, { label: string; match: (s: Session) => boolean }> = {
   signals: { label: 'Con señales', match: (s: Session) => s.decisions.length > 0 },
   limited: {
     label: 'Con recortes o rechazos',
-    match: (s: Session) => s.decisions.some((d) => d.reason !== 'aprobada'),
+    match: (s: Session) =>
+      s.decisions.some((d) => d.reason !== 'aprobada') ||
+      s.fills.some((f) => f.reason === 'caja insuficiente en apertura'),
   },
   fills: { label: 'Con ejecuciones', match: (s: Session) => s.fills.length > 0 },
 }
@@ -614,8 +972,15 @@ function Journal({
           ]}
         />
       )}
+      {session.fills.some((f) => f.reason === 'caja insuficiente en apertura') && (
+        <p className="mb-4 text-xs leading-relaxed text-warn">
+          La caja y las ventas netas de costes no cubrieron todas las compras. Se financian por prioridad
+          ascendente y, en empate, por nombre. Los pesos fijos se recorren por clave y el ranking atiende primero
+          las posiciones conservadas. Los importes de compra incluyen costes y cruces internos.
+        </p>
+      )}
       <div className="space-y-6">
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className="grid gap-6">
           <Trades session={session} currency={currency} observed={observed} />
         </div>
         <Positions session={session} currency={currency} />
@@ -626,6 +991,8 @@ function Journal({
 }
 
 function Years({ run }: { run: SharedRun }) {
+  const gaps = new Map(run.benchmark?.annual.map((y) => [y.year, y]))
+  const name = run.benchmark && ticker(run.benchmark.key)
   return (
     <Card title="Año a año" subtitle="El primer y el último año pueden ser parciales.">
       <div className="scroll-thin max-h-96 overflow-auto">
@@ -634,6 +1001,8 @@ function Years({ run }: { run: SharedRun }) {
             <tr>
               <th>Año</th>
               <th>Rentabilidad</th>
+              {name && <th>{name}</th>}
+              {name && <th>Diferencia pp</th>}
               <th>Caída máxima</th>
             </tr>
           </thead>
@@ -642,6 +1011,12 @@ function Years({ run }: { run: SharedRun }) {
               <tr key={year}>
                 <td>{year}</td>
                 <td className={signColor(result)}>{fmtPct(result)}</td>
+                {name && <td>{fmtPct(gaps.get(year)?.benchmark_pct)}</td>}
+                {name && (
+                  <td className={signColor(gaps.get(year)?.difference_pp)}>
+                    {fmtSigned(gaps.get(year)?.difference_pp)}
+                  </td>
+                )}
                 <td>{fall ? fmtPct(fall) : DASH}</td>
               </tr>
             ))}
@@ -663,8 +1038,10 @@ function Report({ run }: { run: SharedRun }) {
   return (
     <div className="min-w-0 space-y-4">
       <Heading run={run} />
-      <Warnings items={run.warnings} />
       <Summary run={run} />
+      <AgainstIndex run={run} />
+      <Warnings items={run.warnings} />
+      <Reconciliation run={run} onPick={setDay} />
       {run.account.proposals.length > 0 && (
         <Card
           title="Objetivo al último cierre"
@@ -702,7 +1079,7 @@ function Report({ run }: { run: SharedRun }) {
       )}
       {run.spec.snapshot ? (
         <Card
-          title="Resultado por participación"
+          title="Resultado por estrategia"
           subtitle={`Importes netos en ${run.spec.currency}. El interés del efectivo se presenta por separado.`}
         >
           <div className="flex flex-wrap gap-6 text-xs">
@@ -717,7 +1094,9 @@ function Report({ run }: { run: SharedRun }) {
         <Strategies run={run} />
       )}
       {sessions.length > 1 && <AccountChart run={run} day={sessions[index].day} onPick={setDay} />}
-      <Journal run={run} day={day} index={index} onPick={setDay} />
+      <div id="diario">
+        <Journal run={run} day={day} index={index} onPick={setDay} />
+      </div>
       <Years run={run} />
     </div>
   )

@@ -38,10 +38,10 @@ export function SymbolSearch({
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const q = useDebounced(text.trim(), 150)
-  const { data, isFetching, isError } = useSymbolSearch(q)
+  const { data, isFetching, isError, isPlaceholderData } = useSymbolSearch(q)
   const notes = useNotes().data?.notes
   const noteCount = (key: string) => notes?.filter((n) => n.key === key).length ?? 0
-  const hits = q && data?.query === q ? data.hits : q ? (data?.hits ?? []) : []
+  const hits = q && q === text.trim() && !isPlaceholderData ? (data?.hits ?? []) : []
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
 
@@ -77,7 +77,7 @@ export function SymbolSearch({
             setOpen(true)
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 120)}
+          onBlur={() => setTimeout(() => { if (document.activeElement !== input.current) setOpen(false) }, 120)}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') {
               e.preventDefault()
@@ -106,7 +106,7 @@ export function SymbolSearch({
           )}
         >
           {isError && <li className="px-3 py-2 text-xs text-down">La búsqueda ha fallado</li>}
-          {!isError && hits.length === 0 && !isFetching && q && (
+          {!isError && hits.length === 0 && !isFetching && q && q === text.trim() && (
             <li className="px-3 py-2 text-xs text-ink-3">Sin resultados para «{q}»</li>
           )}
           {hits.map((h, i) => (

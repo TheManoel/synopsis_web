@@ -1,4 +1,6 @@
-import { Link } from 'react-router'
+import type { Binding } from '../lib/portfolios'
+import { StrategyLibrary } from '../components/portfolios/StrategyLibrary'
+import { Link, useLocation } from 'react-router'
 import clsx from 'clsx'
 import { FlaskConical, LoaderCircle, Pencil, Play, Plus, Save, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -54,13 +56,17 @@ import type {
 
 /** `form.strategy` of a strategy written from scratch, not yet saved. */
 const NEW = '__new__'
-const NEW_LABEL = 'Estrategia nueva'
+const NEW_LABEL = 'Plantilla nueva'
 
 /** One instrument, or every member of a universe as one portfolio. */
 type Scope = 'asset' | 'universe'
 const SCOPES: { value: Scope; label: string; hint: string }[] = [
   { value: 'asset', label: 'Un activo', hint: 'Backtest en un solo activo frente a comprarlo y mantenerlo' },
-  { value: 'universe', label: 'Universo', hint: 'Todos los valores de un universo (región, índice, sectores o industrias) como una cartera de N huecos' },
+  {
+    value: 'universe',
+    label: 'Universo',
+    hint: 'Todos los valores de un universo (región, índice, sectores o industrias) como una cartera de N huecos',
+  },
 ]
 
 /** A backtest of the past, or a screen of the last session (signals now). */
@@ -361,21 +367,21 @@ function DefinitionPanel({
         <Segmented label="Qué hacer" value={form.mode} options={MODES} onChange={(v) => set({ mode: v })} />
       </div>
       <Section
-        title="Estrategia"
+        title="Reglas de entrada y salida"
         action={
           !template ? null : (
             <button
               type="button"
               onClick={onNew}
-              title="Escribe una estrategia desde cero, sin plantilla: tus series, tu regla de entrada y tu regla de salida"
+              title="Define tus series y las condiciones de entrada y salida"
               className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-ink-3 transition-colors hover:bg-surface-3 hover:text-ink"
             >
-              <Plus size={12} /> Nueva estrategia
+              <Plus size={12} /> Nuevas reglas
             </button>
           )
         }
       >
-        <Field label="Estrategia">
+        <Field label="Plantilla de reglas">
           <select
             className={inputCls}
             value={form.strategy}
@@ -394,7 +400,7 @@ function DefinitionPanel({
               ))}
             </optgroup>
             {own.length > 0 && (
-              <optgroup label="Mis estrategias">
+              <optgroup label="Mis reglas">
                 {own.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
@@ -407,7 +413,9 @@ function DefinitionPanel({
         <p className="text-xs leading-relaxed text-ink-3">
           {!template
             ? 'Escrita desde cero en el editor: tus series, tu regla de entrada y tu regla de salida. Guárdala para volver a ella.'
-            : template.description || template.summary || (template.origin === 'user' ? 'Estrategia guardada desde el editor de reglas.' : '')}
+            : template.description ||
+              template.summary ||
+              (template.origin === 'user' ? 'Plantilla guardada desde el editor de reglas.' : '')}
           {basedOn && <span className="mt-1 block">Basada en {basedOn.label}.</span>}
         </p>
         {editing || !template ? (
@@ -477,7 +485,7 @@ function DefinitionPanel({
                 type="button"
                 onClick={onEdit}
                 disabled={opening}
-                title="Abre las reglas de la estrategia (con los valores de arriba) para cambiarlas, añadir condiciones y guardarlas como estrategia nueva"
+                title="Edita los valores y las condiciones para crear una plantilla de reglas"
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 text-xs font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-60"
               >
                 {opening ? <LoaderCircle size={13} className="animate-spin" /> : <Pencil size={13} />}
@@ -770,8 +778,8 @@ function SaveBar({
           <input
             autoFocus
             className={inputCls}
-            placeholder="Nombre de la estrategia"
-            aria-label="Nombre de la estrategia"
+            placeholder="Nombre de la plantilla"
+            aria-label="Nombre de la plantilla"
             value={label}
             maxLength={80}
             onChange={(e) => setLabel(e.target.value)}
@@ -805,7 +813,7 @@ function SaveBar({
             }}
             className={clsx(btn, 'border border-line bg-surface-2 text-ink-2 hover:text-ink')}
           >
-            <Save size={13} /> {template ? 'Guardar como estrategia nueva…' : 'Guardar estrategia…'}
+            <Save size={13} /> {template ? 'Guardar como plantilla nueva…' : 'Guardar plantilla…'}
           </button>
           {own && template && (
             <button
@@ -818,7 +826,9 @@ function SaveBar({
               {save.isPending ? <LoaderCircle size={13} className="animate-spin" /> : <Save size={13} />} Guardar cambios
             </button>
           )}
-          <span className="text-[11px] text-ink-3">Se guarda como YAML en el core (config/strategy_lab/user/).</span>
+          <span className="text-[11px] text-ink-3">
+            La plantilla guarda las reglas. Para guardar también el activo, usa Crear estrategia en Portfolio después del backtest.
+          </span>
         </div>
       )}
       {save.isError && (
@@ -831,9 +841,44 @@ function SaveBar({
 }
 
 function Lab({ cat }: { cat: StrategyLabCatalog }) {
-  const [form, setForm] = useState<FormState>(() => initialForm(cat))
+  const { comparison, binding } = (useLocation().state ?? {}) as { comparison?: BacktestRequest; binding?: Binding }
+  const [form, setForm] = useState<FormState>(() => {
+    const base = initialForm(cat)
+    if (!comparison?.rules) return base
+    const source = cat.strategies.find((t) => t.id === binding?.strategy_id)
+    return {
+      ...base,
+      strategy: source?.id ?? NEW,
+      params: source ? paramDefaults(source) : {},
+      extraInstrument: cat.instruments.some((i) => i.key === comparison.instrument)
+        ? null
+        : { key: comparison.instrument, label: comparison.instrument },
+      instrument: comparison.instrument,
+      rules: comparison.rules,
+      loaded: comparison.rules,
+      preset: 'custom',
+      start: comparison.start,
+      end: comparison.end,
+      cost: String(comparison.cost_bps),
+      entryPoint: comparison.entry_point,
+    }
+  })
   const template = form.strategy === NEW ? null : (cat.strategies.find((s) => s.id === form.strategy) ?? cat.strategies[0])
-  const current = useMemo(() => toRequest(form, template), [form, template])
+  const comparing =
+    comparison &&
+    form.rules === comparison.rules &&
+    form.instrument === comparison.instrument &&
+    form.scope === 'asset' &&
+    form.mode === 'backtest' &&
+    form.preset === 'custom' &&
+    form.start === comparison.start &&
+    form.end === comparison.end &&
+    Number(form.cost) === comparison.cost_bps &&
+    form.entryPoint === comparison.entry_point
+  const current = useMemo(() => {
+    const req = toRequest(form, template)
+    return comparing ? { ...req, label: comparison.label } : req
+  }, [form, template, comparing, comparison])
   const [submitted, setSubmitted] = useState<BacktestRequest>(current)
   const q = useBacktest(submitted)
 
@@ -945,6 +990,12 @@ function Lab({ cat }: { cat: StrategyLabCatalog }) {
         />
       </div>
       <div className="min-w-0 space-y-4">
+        {comparing && (
+          <p className="text-xs text-ink-2">
+            Comparación desde Portfolio · {comparison.label} · {comparison.instrument}. Reglas fijadas, fechas y costes del informe. Se usa
+            el 100 % del capital en moneda local, sin dividendos ni intereses y con datos actuales.
+          </p>
+        )}
         <Warnings items={cat.warnings} />
         {form.rules && (
           <Card
@@ -1015,7 +1066,32 @@ function Lab({ cat }: { cat: StrategyLabCatalog }) {
           <>
             {q.isError && <ErrorState error={q.error} />}
             {shown ? (
-              <BacktestResults r={shown} stale={q.isFetching || q.isError || dirty} />
+              <>
+                {shown.side === 'long' && shown.entry_point === 'open_t1' && !dirty && !q.isFetching && !q.isError && (
+                  <Link
+                    className="pf-button"
+                    to="/portfolio?vista=plan"
+                    state={{
+                      start: submitted.start,
+                      end: submitted.end,
+                      cost: shown.cost_bps,
+                      strategy: {
+                        name: (shown.strategy_label + ' · ' + shown.instrument_key).slice(0, 80),
+                        thesis: '',
+                        evaluate_every: 1,
+                        targets: [{ key: shown.instrument_key, weight_pct: '100' }],
+                        binding:
+                          comparing && binding
+                            ? binding
+                            : { strategy_id: shown.strategy_id, label: shown.strategy_label, params: shown.params, rules: shown.rules },
+                      },
+                    }}
+                  >
+                    Crear estrategia en Portfolio con este activo, reglas, fechas y costes →
+                  </Link>
+                )}
+                <BacktestResults r={shown} stale={q.isFetching || q.isError || dirty} />
+              </>
             ) : q.isError ? null : (
               <div className="space-y-4">
                 <Skeleton className="h-[84px]" />
@@ -1038,20 +1114,37 @@ function strategyCount(cat: StrategyLabCatalog): string {
 }
 
 export function StrategyLabPage() {
+  const [tab, setTab] = useState<'rules' | 'library'>('rules')
   const cat = useStrategyLabCatalog()
   return (
     <>
       <PageHeader
         eyebrow="Laboratorio"
         title="Strategy Lab"
-        subtitle="Estrategias definidas por reglas y su backtest: en un activo frente a comprarlo y mantenerlo, o en un universo entero como cartera."
+        subtitle="Prueba reglas en un activo o universo. En la biblioteca se guardan las estrategias con sus instrumentos y su reparto."
       >
-        <Link className="rounded-lg border border-line-strong px-3 py-2 text-xs text-accent" to="/portfolio">Combinar estrategias en Portfolio →</Link>
-        <Pill tone="neutral" title="Plantillas del core y estrategias guardadas desde el editor de reglas">
+        <Link className="rounded-lg border border-line-strong px-3 py-2 text-xs text-accent" to="/portfolio?vista=plan">
+          Combinar estrategias en Portfolio →
+        </Link>
+        <Pill tone="neutral" title="Plantillas del sistema y reglas propias">
           <FlaskConical size={12} aria-hidden /> {cat.data ? strategyCount(cat.data) : '…'}
         </Pill>
       </PageHeader>
-      {cat.isError ? <ErrorState error={cat.error} /> : cat.data ? <Lab cat={cat.data} /> : <Skeleton className="h-[480px]" />}
+      <div className="mb-4">
+        <Segmented
+          label="Strategy Lab"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'rules', label: 'Probar reglas' },
+            { value: 'library', label: 'Biblioteca de estrategias' },
+          ]}
+        />
+      </div>
+      {tab === 'library' && <StrategyLibrary />}
+      <div hidden={tab !== 'rules'}>
+        {cat.isError ? <ErrorState error={cat.error} /> : cat.data ? <Lab cat={cat.data} /> : <Skeleton className="h-[480px]" />}
+      </div>
     </>
   )
 }

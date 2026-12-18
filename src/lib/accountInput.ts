@@ -90,7 +90,7 @@ export function readKey(text: string): string | null {
 
 /** Copies a saved photo as it is: nothing is converted or added up, and what does not fit is refused. */
 export function fromPortfolio(
-  book: Portfolio,
+  book: Pick<Portfolio, 'as_of'|'positions'|'currency'>,
   start: string,
   currency: Portfolio['currency'],
 ): { problem: string } | { problem: null; cash: number; positions: InitialLot[] } {
@@ -118,7 +118,7 @@ export function accountIssues(account: AccountInput, start: string, active: stri
   const issues: string[] = []
   const claimed = (label: string, name: string | null) => {
     if (name !== null && !active.includes(name))
-      issues.push(`${label}: la participación «${name}» no está activa en el plan.`)
+      issues.push(`${label}: la estrategia «${name}» no está activa en el plan.`)
   }
 
   if (account.as_of !== start)

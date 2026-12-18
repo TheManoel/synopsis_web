@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import {
   accountIssues,
@@ -28,7 +28,13 @@ const count = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? one
 
 function Remove({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className="p-1 text-ink-3 hover:text-down" title={label} aria-label={label} onClick={onClick}>
+    <button
+      type="button"
+      className="p-1 text-ink-3 hover:text-down"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+    >
       <Trash2 size={14} />
     </button>
   )
@@ -122,10 +128,10 @@ function Participation({
   const index = value === null ? -1 : active.indexOf(value)
   return (
     <label className="min-w-36 flex-[2]">
-      Participación
+      Estrategia
       <select
         className="pf-input mt-1 w-full"
-        aria-label={'Participación · ' + name}
+        aria-label={'Estrategia · ' + name}
         value={value !== null && index < 0 ? 'missing' : index}
         onChange={(e) => onChange(active[Number(e.target.value)] ?? null)}
       >
@@ -329,8 +335,16 @@ function EventRow({
         )}
         {kind === 'fill' && (
           <>
-            <Amount label={'Precio (' + currency + ')'} value={value.price} onChange={(price) => patch({ price })} />
-            <Amount label={'Coste total (' + currency + ')'} value={value.cost} onChange={(cost) => patch({ cost })} />
+            <Amount
+              label={'Precio (' + currency + ')'}
+              value={value.price}
+              onChange={(price) => patch({ price })}
+            />
+            <Amount
+              label={'Coste total (' + currency + ')'}
+              value={value.cost}
+              onChange={(cost) => patch({ cost })}
+            />
           </>
         )}
         {kind !== 'flow' && (
@@ -359,6 +373,9 @@ function AccountForm({
   start: string
   currency: Currency
 }) {
+  const [csv, setCsv] = useState('')
+  const parse = useMutation({ mutationFn: portfolios.parse })
+  const csvPhoto = parse.data && fromPortfolio({ currency, as_of: start, positions: parse.data }, start, currency)
   const [browsing, setBrowsing] = useState(false)
   const { positions, events, mode } = value
   const observed = mode === 'observed'
@@ -400,9 +417,68 @@ function AccountForm({
 
       <section className="space-y-2 border-t border-line pt-3">
         <h4 className="font-medium text-ink">Foto al cierre del {fmtDate(value.as_of)}</h4>
-        <p className="text-ink-3">Sustituye al capital inicial del formulario. Se valora con los cierres de ese día.</p>
+        <p className="text-ink-3">
+          Sustituye al capital inicial del formulario. Se valora con los cierres de ese día.
+        </p>
+        <details className="mt-4 border-t border-line pt-3 text-xs">
+          <summary className="cursor-pointer text-ink-2">Importar CSV</summary>
+          <p className="my-2 text-ink-3">
+            Una línea por símbolo, con punto decimal. Al reemplazar se pierden las atribuciones anteriores. Asigna
+            cada activo a su estrategia después de importar.
+          </p>
+          <input
+            className="w-full"
+            type="file"
+            accept=".csv,text/csv"
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              if (file) {
+                setCsv(await file.text())
+                parse.reset()
+              }
+            }}
+          />
+          <textarea
+            className="pf-input my-2 w-full"
+            rows={4}
+            value={csv}
+            placeholder={'key,units\nSPY@XASE,12.5\nCASH@EUR,3000'}
+            onChange={(e) => {
+              setCsv(e.target.value)
+              parse.reset()
+            }}
+          />
+          <button className="pf-button" disabled={!csv || parse.isPending} onClick={() => parse.mutate(csv)}>
+            Revisar CSV
+          </button>
+          {parse.error && <Warnings items={[parse.error.message]} />}
+          {parse.data && parse.variables === csv && (
+            <div className="mt-3 space-y-2">
+              <div className="max-h-44 overflow-y-auto">
+                {parse.data.map((p) => (
+                  <div key={p.key}>
+                    {p.key} · {p.units}
+                  </div>
+                ))}
+              </div>
+              {csvPhoto?.problem && <Warnings items={[csvPhoto.problem]} />}
+              <button
+                disabled={csvPhoto?.problem !== null}
+                className="pf-button"
+                onClick={() => {
+                  if (csvPhoto?.problem !== null) return
+                  patch({ positions: csvPhoto.positions, cash: csvPhoto.cash, as_of: start })
+                  parse.reset()
+                  setCsv('')
+                }}
+              >
+                Reemplazar foto con {parse.data.length} posiciones
+              </button>
+            </div>
+          )}
+        </details>
         <details onToggle={(e) => setBrowsing(e.currentTarget.open)}>
-          <summary className="cursor-pointer">Precargar desde Carteras</summary>
+          <summary className="cursor-pointer">Precargar una foto archivada</summary>
           <div className="mt-2">
             {browsing && (
               <SavedPhoto
@@ -410,7 +486,10 @@ function AccountForm({
                 currency={currency}
                 onUse={(photo) => {
                   const filled = positions.length > 0 || value.cash > 0
-                  if (filled && !window.confirm('Se reemplazarán el efectivo y las posiciones de la foto. ¿Continuar?'))
+                  if (
+                    filled &&
+                    !window.confirm('Se reemplazarán el efectivo y las posiciones de la foto. ¿Continuar?')
+                  )
                     return
                   patch({ ...photo, as_of: start })
                 }}
@@ -431,7 +510,12 @@ function AccountForm({
               />
             </div>
             <div className="mt-1 flex flex-wrap gap-2">
-              <Amount label="Unidades" name={lot.key} value={lot.units} onChange={(units) => changeLot(i, { units })} />
+              <Amount
+                label="Unidades"
+                name={lot.key}
+                value={lot.units}
+                onChange={(units) => changeLot(i, { units })}
+              />
               <Participation
                 name={lot.key}
                 value={lot.assignment}
@@ -441,7 +525,9 @@ function AccountForm({
             </div>
           </div>
         ))}
-        <PickInstrument onPick={(key) => patch({ positions: [...positions, { key, units: NaN, assignment: null }] })} />
+        <PickInstrument
+          onPick={(key) => patch({ positions: [...positions, { key, units: NaN, assignment: null }] })}
+        />
         <p className="text-ink-3">Si dos participaciones comparten un activo, añádelo una vez por cada una.</p>
       </section>
 

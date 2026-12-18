@@ -1,5 +1,5 @@
 import type { AccountInput } from './accountInput'
-import type { SharedPlan, Strategy } from './sharedPlans'
+import type { SharedPlan, Strategy, Distribution } from './sharedPlans'
 
 /**
  * Mirror of `src/core/portfolio/shared.py` (one account shared by every strategy of a plan).
@@ -31,6 +31,8 @@ export type Order = {
 
 /** What each participation got. An internal cross moves units without an external order. */
 export type Fill = {
+  requested_buy: number | null
+  funded_buy: number | null
   assignment: string
   key: string
   units: number
@@ -98,11 +100,38 @@ export type Comparison = {
   assignment: string
   /** On its own: full budget, without the plan's common limits. */
   standalone_pct: number
+  standalone_cagr_pct: number | null
   contribution: number
   /** The plan repeated without it, its budget left in cash. */
   without_pct: number
   /** Plan minus `without_pct`. */
   difference_pp: number
+}
+
+export type Figures = {
+  capital: number
+  total_return_pct: number
+  cagr_pct: number | null
+  max_drawdown_pct: number
+  sharpe: number | null
+}
+
+/** Mirror of `src/core/portfolio/benchmark.py`: buy and hold with the account's money, dates and costs. */
+export type Benchmark = {
+  key: string
+  dates: string[]
+  /** Sessions of the account without a price of the fund. */
+  skipped: number
+  plan: Figures
+  hold: Figures
+  /** Plan minus fund: money, and points for the percentages. */
+  difference: Figures
+  annual: { year: number; plan_pct: number; benchmark_pct: number; difference_pp: number }[]
+  /** These three follow `dates`. */
+  capital: number[]
+  drawdown: number[]
+  /** Plan over fund, 100 at the start. */
+  relative: number[]
 }
 
 export type SharedRequest = {
@@ -125,7 +154,26 @@ export type SharedRun = {
   spec: SharedRequest
   /** By `Assignment.version`. */
   strategies: Record<string, Strategy>
+  breakdown: {
+    days: number
+    weights: Distribution
+    market: number
+    net: number
+    investments: {
+      key: string
+      start: string
+      end: string
+      open: boolean
+      purchases: number
+      sales: number
+      value: number
+      costs: number
+      net: number
+    }[]
+  }
   account: Account
   comparisons: Comparison[]
+  /** Null in reports archived before it existed, or without usable prices. */
+  benchmark: Benchmark | null
   warnings: string[]
 }

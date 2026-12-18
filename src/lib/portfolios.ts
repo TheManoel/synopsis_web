@@ -1,5 +1,5 @@
 import type { Backtest, Composition, ParamValue } from './types'
-import { get, post, put } from './api'
+import { get, post } from './api'
 
 export type Position = { key: string; units: string }
 export type Target = { key: string; weight_pct: string }
@@ -91,58 +91,13 @@ const path = '/portfolios'
 export const portfolios = {
   list: () => get<Library>(path),
   read: (id: string, revision?: number) => get<Saved>(path + '/' + id + (revision ? '?revision=' + revision : '')),
-  save: (doc: Portfolio, saved?: Saved) =>
-    saved ? put<Saved>(path + '/' + saved.id + '?revision=' + saved.revision, doc) : post<Saved>(path, doc),
-  preview: (doc: Portfolio) => post<Overview>(path + '/preview', doc),
   strategies: () => get<StrategyIndex>(path + '/strategies'),
-  saveStrategy: (spec: Definition) => post<AllocationStrategy>(path + '/strategies', spec),
-  latest: (spec: RunSpec) => post<Header | null>(path + '/runs/latest', spec),
-  execute: (spec: RunSpec) => post<PortfolioRun>(path + '/runs', spec),
   report: (id: string) => get<PortfolioRun>(path + '/runs/' + encodeURIComponent(id)),
   parse: (content: string) => post<Position[]>(path + '/positions/preview', { content }),
 }
 
-export function newBook(example: boolean): Portfolio {
-  return {
-    name: example ? 'Cartera 2027' : 'Nueva cartera',
-    currency: 'EUR',
-    capital: example ? '100000' : '0',
-    as_of: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }),
-    positions: [],
-    plans: [
-      {
-        name: 'Principal',
-        baskets: example
-          ? [
-              {
-                name: 'Núcleo 60/20/20',
-                thesis: 'Medir si sustituir la mitad de los bonos por oro reduce las pérdidas frente al 60/40.',
-                weight_pct: '80',
-                active: true,
-                targets: [
-                  { key: 'SPY@XASE', weight_pct: '60' },
-                  { key: 'IEF@XNAS', weight_pct: '20' },
-                  { key: 'GLD@ARCX', weight_pct: '20' },
-                ],
-              },
-              {
-                name: 'Satélite Nasdaq 100',
-                thesis:
-                  'Comparar el sesgo hacia grandes valores del Nasdaq con la referencia. QQQ es un ejemplo de peso fijo.',
-                weight_pct: '20',
-                active: true,
-                targets: [{ key: 'QQQ@XNAS', weight_pct: '100' }],
-              },
-            ]
-          : [],
-      },
-    ],
-  }
-}
-
 export type Definition = { plan: Plan; currency: Portfolio['currency'] }
 export type AllocationStrategy = Definition & { id: string }
-type RunSpec = Definition & { as_of: string; start: string | null; horizon: number }
 type Header = {
   requested_start: string | null
   as_of: string
@@ -177,6 +132,11 @@ export type PortfolioRun = {
     years: Backtest['years'][]
     study: Study
   }
-  instruments: { basket: string; report: Backtest; signals: [string, string][]; exit_signals: [string, string][] }[]
+  instruments: {
+    basket: string
+    report: Backtest
+    signals: [string, string][]
+    exit_signals: [string, string][]
+  }[]
 }
 export const reportUrl = (id: string) => '/strategy-lab/carteras/' + id

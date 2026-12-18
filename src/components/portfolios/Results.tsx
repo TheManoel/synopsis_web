@@ -1,15 +1,10 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { fmtNum, fmtSigned } from '../../lib/format'
-import {
-  portfolios,
-  reportUrl,
-  type PortfolioRun,
-  type Exposure,
-  type Overview,
-  type Portfolio,
-} from '../../lib/portfolios'
+import { type PortfolioRun, type Exposure, type Overview } from '../../lib/portfolios'
+import { post } from '../../lib/api'
+import type { SharedRequest } from '../../lib/sharedRuns'
 import { symbolPath } from '../../lib/symbolNav'
 import { Card, ErrorState, Pill, Segmented, Warnings } from '../ui'
 
@@ -87,106 +82,6 @@ function ExposureTable({ rows, detail, currency }: { rows: Exposure[]; detail: b
         </button>
       )}
     </>
-  )
-}
-
-function Evidence({ book, index }: { book: Portfolio; index: number }) {
-  const [horizon, setHorizon] = useState(63)
-  const [item, setItem] = useState(0)
-  const [start, setStart] = useState('')
-  const client = useQueryClient()
-  const plan = book.plans[index]
-  const spec = { plan, currency: book.currency, as_of: book.as_of, start: start || null, horizon }
-  const latest = useQuery({
-    queryKey: ['portfolio-latest', spec],
-    queryFn: () => portfolios.latest(spec),
-    staleTime: 0,
-    retry: false,
-  })
-  const id = latest.data?.id
-  const report = useQuery({
-    queryKey: ['portfolio-run', id],
-    queryFn: () => portfolios.report(id!),
-    enabled: !!id,
-    staleTime: Infinity,
-  })
-  const run = useMutation({
-    mutationFn: portfolios.execute,
-    onSuccess: (r, input) => {
-      client.setQueryData(['portfolio-latest', input], r.header)
-      client.setQueryData(['portfolio-run', r.header.id], r)
-      void client.invalidateQueries({ queryKey: ['portfolio-strategies'] })
-    },
-  })
-  const current =
-    run.variables?.plan === plan &&
-    run.variables.as_of === book.as_of &&
-    run.variables.currency === book.currency &&
-    run.variables.horizon === horizon &&
-    run.variables.start === (start || null)
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Pill tone="warn">Exploratorio · precios</Pill>
-        <Link to="/strategy-lab/carteras" className="text-xs text-accent" target="_blank" rel="noreferrer">
-          Historial de backtests ↗
-        </Link>
-      </div>
-      <div className="flex flex-wrap items-end gap-3 text-xs text-ink-2">
-        <label>
-          Desde · opcional
-          <input
-            className="pf-input mt-1 block"
-            type="date"
-            max={book.as_of}
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-          />
-        </label>
-        <label>
-          Ventana de análisis
-          <div className="mt-1">
-            <Segmented
-              label="Sesiones"
-              value={horizon}
-              onChange={setHorizon}
-              options={[21, 63, 126, 252].map((value) => ({ value, label: value + ' ses.' }))}
-            />
-          </div>
-        </label>
-      </div>
-      <p className="text-xs leading-relaxed text-ink-2">
-        Hasta {book.as_of} · Máximo 2.520 sesiones de SPY.{' '}
-        {(plan.review_sessions ?? 63) === 0
-          ? 'Sin rebalanceo.'
-          : 'Restauración de pesos cada ' + (plan.review_sessions ?? 63) + ' sesiones.'}{' '}
-        El informe guarda las reglas y los resultados de esta versión del plan, sin tus posiciones reales.
-      </p>
-      <button className="pf-button pf-primary" disabled={run.isPending} onClick={() => run.mutate(spec)}>
-        {run.isPending ? 'Ejecutando…' : 'Ejecutar y guardar backtest'}
-      </button>
-      {current && run.error && <ErrorState error={run.error} />}
-      {latest.error && <ErrorState error={latest.error} />}
-      {report.error && <ErrorState error={report.error} />}
-      {report.isLoading && <p className="text-xs">Abriendo la evidencia archivada…</p>}
-      {report.data && (
-        <>
-          <Link
-            className="pf-button ml-2"
-            target="_blank"
-            rel="noreferrer"
-            to={reportUrl(report.data.header.id) + (item ? '?cesta=' + item : '')}
-          >
-            Abrir informe completo ↗
-          </Link>
-          <p className="num text-xs text-ink-3">
-            Informe archivado el {new Date(report.data.header.generated_at).toLocaleString('es-ES')} ·{' '}
-            {report.data.header.id.slice(0, 8)} · {report.data.header.start} → {report.data.header.end}
-          </p>
-          <EvidenceTable run={report.data} selected={item} onSelect={setItem} />
-        </>
-      )}
-    </div>
   )
 }
 
@@ -316,12 +211,38 @@ export function EvidenceTable({
     </div>
   )
 }
-export function Results({ book, index, data }: { book: Portfolio; index: number; data: Overview }) {
+export function ExposurePreview({ spec }: { spec: SharedRequest }) {
+  const [open, setOpen] = useState(false)
+  const q = useQuery({
+    queryKey: ['shared-exposure', spec],
+    queryFn: () => post<Overview>('/portfolios/shared/exposure', spec),
+    enabled: open,
+    retry: false,
+    gcTime: 0,
+  })
+  return (
+    <details className="card p-4" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-[13px] font-semibold">
+        Exposición por instrumento, clase y componentes
+      </summary>
+      {q.error && <ErrorState error={q.error} />}
+      {q.isFetching && <p className="mt-2 text-xs">Consultando cobertura…</p>}
+      {q.data && (
+        <>
+          <Warnings items={q.data.warnings} />
+          <Results currency={spec.currency} data={q.data} />
+        </>
+      )}
+    </details>
+  )
+}
+
+function Results({ currency, data }: { currency: string; data: Overview }) {
   const [tab, setTab] = useState('positions')
-  const plan = data.plans[index]
+  const plan = data.plans[0]
   const detail = tab === 'components'
   return (
-    <Card title="Exposición consolidada" subtitle={'Plan ' + plan.name + ' · ' + book.currency}>
+    <Card title="Exposición consolidada" subtitle={'Plan ' + plan.name + ' · ' + currency}>
       <div className="mb-4 overflow-x-auto pb-1">
         <Segmented
           label="Análisis"
@@ -331,26 +252,21 @@ export function Results({ book, index, data }: { book: Portfolio; index: number;
             { value: 'positions', label: 'Instrumentos' },
             { value: 'classes', label: 'Clases' },
             { value: 'components', label: 'Componentes' },
-            { value: 'study', label: 'Evidencia' },
             { value: 'data', label: 'Cobertura' },
           ]}
         />
       </div>
-      {tab !== 'study' && book.plans[index].baskets.some((b) => b.active && b.strategy) && (
-        <p className="mb-3 text-xs leading-relaxed text-ink-2">
-          Los objetivos representan los presupuestos asignados a cada activo. Consulta en Evidencia la exposición
-          simulada al aplicar las señales.
-        </p>
-      )}
+      <p className="mb-3 text-xs leading-relaxed text-ink-2">
+        Presupuestos antes de señales, límites y gastos. Con foto inicial se usan las posiciones y el capital en la
+        fecha de la foto. Sin foto se usa el capital indicado y la cobertura al final del periodo.
+      </p>
       {tab === 'classes' ? (
         <>
           <p className="mb-2 text-xs text-ink-3">
             Clasificación por mandato del vehículo. Los fondos sin una clase verificada se muestran por separado.
           </p>
-          <ExposureTable rows={plan.classes} detail currency={book.currency} />
+          <ExposureTable rows={plan.classes} detail currency={currency} />
         </>
-      ) : tab === 'study' ? (
-        <Evidence key={index} book={book} index={index} />
       ) : tab === 'data' ? (
         <div className="overflow-auto">
           <table className="pf-table">
@@ -361,7 +277,7 @@ export function Results({ book, index, data }: { book: Portfolio; index: number;
                 <th>Desde</th>
                 <th>Hasta</th>
                 <th>Cierres</th>
-                <th>Unidad {book.currency}</th>
+                <th>Unidad {currency}</th>
                 <th>Composición</th>
                 <th>Conocida</th>
                 <th>Desglosado</th>
@@ -422,12 +338,12 @@ export function Results({ book, index, data }: { book: Portfolio; index: number;
             key={tab}
             rows={detail ? plan.components : plan.instruments}
             detail={detail}
-            currency={book.currency}
+            currency={currency}
           />
           {!detail && (
             <p className="mt-3 text-xs text-ink-3">
-              El ajuste es la diferencia entre el capital objetivo y el valor actual de cada línea, antes de costes.
-              Los importes se expresan en {book.currency}.
+              El ajuste es la diferencia entre el capital objetivo y el valor actual de cada línea, antes de
+              costes. Los importes se expresan en {currency}.
             </p>
           )}
         </>

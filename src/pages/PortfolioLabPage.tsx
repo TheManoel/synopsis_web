@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, ArrowRight, Play } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { ArrowLeft } from 'lucide-react'
 import { portfolios, reportUrl, type PortfolioRun, type AllocationStrategy } from '../lib/portfolios'
 import { symbolPath } from '../lib/symbolNav'
 import { fmtDate, fmtNum } from '../lib/format'
@@ -55,129 +55,29 @@ function Definition({ strategy }: { strategy: AllocationStrategy }) {
 
 function Library() {
   const q = useQuery({ queryKey: ['portfolio-strategies'], queryFn: portfolios.strategies, staleTime: 0 })
-  const client = useQueryClient()
-  const navigate = useNavigate()
-  const [cut, setCut] = useState(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }))
-  const [horizon, setHorizon] = useState(63)
-  const [start, setStart] = useState('')
-  const execute = useMutation({
-    mutationFn: portfolios.execute,
-    onSuccess: (run) => {
-      client.setQueryData(['portfolio-run', run.header.id], run)
-      void client.invalidateQueries({ queryKey: ['portfolio-strategies'] })
-      navigate(reportUrl(run.header.id))
-    },
-  })
   if (q.error) return <ErrorState error={q.error} />
   if (!q.data) return <Skeleton className="h-72" />
   return (
-    <div className="space-y-4">
-      <PageHeader
-        eyebrow="Strategy Lab"
-        title="Estrategias de cartera"
-        subtitle="Versiones guardadas y backtests de cada combinación de cestas."
-      >
-        <Link to="/carteras" className="pf-button pf-primary">
-          Construir en Carteras <ArrowRight size={14} />
-        </Link>
-      </PageHeader>
+    <Card
+      title="Informes anteriores de cartera"
+      subtitle="Archivo de solo lectura. Los planes se editan y se simulan en Portfolio."
+    >
       <Warnings items={q.data.warnings} />
-      <Card
-        title="Nuevo backtest"
-        subtitle="Elige el periodo y ejecuta una estrategia de la biblioteca. Puedes importarla desde Carteras para modificarla."
-      >
-        <div className="flex flex-wrap gap-3 text-xs text-ink-2">
-          <label>
-            Desde · opcional
-            <input
-              className="pf-input mt-1 block"
-              type="date"
-              value={start}
-              max={cut}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          </label>
-          <label>
-            Hasta
-            <input
-              className="pf-input mt-1 block"
-              type="date"
-              value={cut}
-              onChange={(e) => setCut(e.target.value)}
-            />
-          </label>
-          <label>
-            Ventana de análisis
-            <select
-              className="pf-input mt-1 block"
-              value={horizon}
-              onChange={(e) => setHorizon(Number(e.target.value))}
-            >
-              {[21, 63, 126, 252].map((v) => (
-                <option key={v} value={v}>
-                  {v} sesiones
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <p className="mt-2 text-xs text-ink-3">
-          Hasta 2.520 sesiones de SPY. La ventana agrupa los resultados de la curva y no cambia la frecuencia de
-          revisión.
-        </p>
-      </Card>
-      {execute.error && <ErrorState error={execute.error} />}
-      {!q.data.strategies.length && (
-        <Card title="Aún no hay estrategias de cartera">
-          <p className="text-sm text-ink-2">
-            En Carteras, abre «Estrategia del plan» para guardar una definición o ejecuta su backtest desde
-            Evidencia.
-          </p>
-        </Card>
-      )}
-      {q.data.strategies.map((s) => {
-        const runs = q.data.runs.filter((r) => r.strategy_id === s.id)
-        return (
-          <Card
-            key={s.id}
-            title={s.plan.name}
-            subtitle={s.id.slice(0, 12) + ' · ' + s.currency}
-            actions={
-              <button
-                className="pf-button"
-                disabled={execute.isPending || !cut}
-                onClick={() =>
-                  execute.mutate({ plan: s.plan, currency: s.currency, start: start || null, as_of: cut, horizon })
-                }
-              >
-                <Play size={14} />
-                {execute.isPending && execute.variables.plan === s.plan ? 'Calculando…' : 'Ejecutar backtest'}
-              </button>
-            }
-          >
-            <details>
-              <summary className="mb-2 cursor-pointer text-xs text-accent">Cestas, reglas y asignación</summary>
-              <Definition strategy={s} />
-            </details>
-            {runs.map((r) => (
-              <Link
-                className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs hover:text-accent"
-                key={r.id}
-                to={reportUrl(r.id)}
-              >
-                <span>
-                  {new Date(r.generated_at).toLocaleString('es-ES')} · {r.id.slice(0, 8)}
-                </span>
-                <span>
-                  {fmtDate(r.start)} – {fmtDate(r.end)} · {r.horizon} sesiones
-                </span>
-                <span className="text-accent">Abrir informe →</span>
-              </Link>
-            ))}
-          </Card>
-        )
-      })}
-    </div>
+      {!q.data.runs.length && <p className="text-xs">No hay informes anteriores.</p>}
+      {q.data.runs.map((r) => (
+        <Link
+          className="flex flex-wrap justify-between gap-3 border-t border-line py-3 text-xs hover:text-accent"
+          key={r.id}
+          to={reportUrl(r.id)}
+        >
+          <span>
+            {q.data.strategies.find((s) => s.id === r.strategy_id)?.plan.name} · {fmtDate(r.start)} –{' '}
+            {fmtDate(r.end)}
+          </span>
+          <span>{new Date(r.generated_at).toLocaleString('es-ES')} · Abrir informe →</span>
+        </Link>
+      ))}
+    </Card>
   )
 }
 
@@ -431,8 +331,18 @@ function Report({ run }: { run: PortfolioRun }) {
 }
 
 function Archived({ id }: { id: string }) {
-  const q = useQuery({ queryKey: ['portfolio-run', id], queryFn: () => portfolios.report(id), staleTime: Infinity })
-  return q.error ? <ErrorState error={q.error} /> : q.data ? <Report run={q.data} /> : <Skeleton className="h-72" />
+  const q = useQuery({
+    queryKey: ['portfolio-run', id],
+    queryFn: () => portfolios.report(id),
+    staleTime: Infinity,
+  })
+  return q.error ? (
+    <ErrorState error={q.error} />
+  ) : q.data ? (
+    <Report run={q.data} />
+  ) : (
+    <Skeleton className="h-72" />
+  )
 }
 
 export function PortfolioLabPage() {
@@ -441,10 +351,10 @@ export function PortfolioLabPage() {
     <div className="space-y-4">
       <Link
         className="inline-flex items-center gap-2 text-sm text-accent"
-        to={runId ? '/strategy-lab/carteras' : '/strategy-lab'}
+        to={runId ? '/strategy-lab/carteras' : '/portfolio'}
       >
         <ArrowLeft size={14} />
-        {runId ? 'Estrategias de cartera' : 'Strategy Lab'}
+        {runId ? 'Archivo anterior' : 'Portfolio'}
       </Link>
       {runId ? <Archived key={runId} id={runId} /> : <Library />}
     </div>

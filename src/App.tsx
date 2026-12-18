@@ -10,7 +10,6 @@ const BreadthPage = lazy(() => import('./pages/BreadthPage').then((m) => ({ defa
 const GroupsPage = lazy(() => import('./pages/GroupsPage').then((m) => ({ default: m.GroupsPage })))
 const SharedPortfolioPage = lazy(() => import('./pages/SharedPortfolioPage').then((m) => ({ default: m.SharedPortfolioPage })))
 const PortfolioLabPage = lazy(() => import('./pages/PortfolioLabPage').then((m) => ({ default: m.PortfolioLabPage })))
-const PortfoliosPage = lazy(() => import('./pages/PortfoliosPage').then((m) => ({ default: m.PortfoliosPage })))
 const StrategyLabPage = lazy(() => import('./pages/StrategyLabPage').then((m) => ({ default: m.StrategyLabPage })))
 const SymbolsPage = lazy(() => import('./pages/SymbolsPage').then((m) => ({ default: m.SymbolsPage })))
 const SymbolsIndex = lazy(() => import('./pages/SymbolsPage').then((m) => ({ default: m.SymbolsIndex })))
@@ -47,7 +46,7 @@ export default function App() {
             <Route path="/informes" element={<ReportsPage />} />
             <Route path="/notas" element={<NotesPage />} />
             <Route path="/portfolio/:runId?" element={<SharedPortfolioPage />} />
-            <Route path="/carteras" element={<PortfoliosPage />} />
+            <Route path="/carteras" element={<Navigate to="/portfolio" replace />} />
             <Route path="/strategy-lab/carteras/:runId?" element={<PortfolioLabPage />} />
             <Route path="/strategy-lab" element={<StrategyLabPage />} />
             <Route path="/sistema" element={<AdminPage />} />
