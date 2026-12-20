@@ -1,3 +1,4 @@
+import { StudyButton } from '../components/QuickStudy'
 import clsx from 'clsx'
 import { CircleMinus, TrendingDown, TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -61,6 +62,7 @@ function GaugeTile({ g }: { g: Gauge }) {
       )}
       <div className="mt-auto pt-2.5">
         <Pill tone={zoneTone(g.zone)}>{g.zone_label}</Pill>
+        {g.code === 'mcclellan' && <StudyButton source={{ kind: 'mcclellan', low: -100, high: 0, limit: null, control: 'sessions' }} />}
       </div>
     </div>
   )

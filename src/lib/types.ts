@@ -133,6 +133,7 @@ export interface BreadthBoard {
 export type RegimeTone = 'risk_on' | 'risk_off' | 'inflation' | 'disinflation' | 'neutral' | 'unknown'
 
 export interface RegimeAxis {
+  study_axis: StudyAxis | null
   code: string
   /** Block of the board (a code of `RatesRegime.groups`). */
   group: string
@@ -2043,4 +2044,73 @@ export interface PriceAlertCreate {
   spec?: string
   output?: string
   note?: string
+}
+
+export type StudyAxis = 'inflation' | 'stock_bond' | 'credit_spread'
+export interface AxisRule {
+  axis: StudyAxis
+  operator?: '<=' | '>='
+  threshold?: number
+}
+export type MacroStudy = {
+  kind: 'macro'
+  rules: AxisRule[]
+  coverage: 'full' | 'growing'
+  reference?: string
+  decile?: boolean
+}
+export type StudySource = MacroStudy
+  | { kind: 'rotation'; universe: string; symbol: string; control: 'improving' | 'all' }
+  | { kind: 'mcclellan'; low: number; high: number; limit: number | null; control: 'sessions' | 'crosses' }
+
+interface Evidence {
+  label: string
+  value: number
+  observed: string
+  available: string | null
+  bars: number | null
+}
+export interface StudyEvent {
+  day: string
+  evidence: Evidence[]
+}
+export interface StudyOutcome {
+  unavailable: string[]
+  day: string
+  entry: string | null
+  exits: Record<string, string>
+  values: Record<string, number>
+  missing: boolean
+  chart_start: string | null
+  chart_end: string | null
+}
+export interface StudyResult {
+  start: string | null
+  end: string
+  bars: number
+  matches: number
+  comparison: string
+  warnings: string[]
+  engine_version: string
+  events: StudyEvent[]
+  rules: (Required<AxisRule> & { reference: Evidence; satisfies: boolean })[]
+  coverage: { axes: StudyAxis[]; start: string | null; bars: number; matches: number; onsets: number; common_onsets: number }[]
+  measurement: {
+    unit: 'pb' | '%'
+    target: string
+    horizons: {
+      period: string
+      sessions: number
+      count: number
+      effective: number
+      low_power: boolean
+      median: number | null
+      mean: number | null
+      positive: number | null
+      reference_count: number
+      reference_median: number | null
+    }[]
+    outcomes: StudyOutcome[]
+    warnings: string[]
+  }
 }

@@ -1,3 +1,4 @@
+import { StudyButton } from '../QuickStudy'
 import clsx from 'clsx'
 import { useMemo, useState } from 'react'
 import { useFxPositioning, useRatesRegime } from '../../lib/api'
@@ -94,7 +95,12 @@ export function RegimeBoard({ onSelect }: { onSelect?: (key: string) => void }) 
                   <div className="eyebrow mb-2">{g.label}</div>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {axes.map((a) => (
-                      <AxisTile key={a.code} axis={a} onSelect={onSelect} />
+                      <div key={a.code} className="flex flex-col">
+                        <AxisTile axis={a} onSelect={onSelect} />
+                        {a.study_axis && <div className="mt-1 self-end">
+                          <StudyButton source={{ kind: 'macro', coverage: 'growing', rules: [{ axis: a.study_axis }] }} />
+                        </div>}
+                      </div>
                     ))}
                   </div>
                 </div>
