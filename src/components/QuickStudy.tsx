@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ChartNoAxesCombined, ChevronDown, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { get, post } from '../lib/api'
 import { DASH, fmtDate, fmtNum, fmtPct, fmtSigned } from '../lib/format'
 import type { AxisRule, LinePoint, MacroStudy, StudyAxis, StudyEvent, StudyOutcome, StudyResult, StudySource } from '../lib/types'
@@ -33,7 +33,7 @@ export function StudyButton({ source, target = SPY, label = 'Estudiar' }: Origin
 }
 
 /** Commit a number on blur or Enter. Keep intermediate signs and decimals editable. */
-function NumberField({ label, value, min, max, placeholder, onCommit, optional = false, step = 'any' }: {
+export function NumberField({ label, value, min, max, placeholder, onCommit, optional = false, step = 'any' }: {
   label: string; value?: number | null; min?: number; max?: number; placeholder?: string
   onCommit: (n?: number) => void; optional?: boolean; step?: string
 }) {
@@ -103,12 +103,6 @@ function MacroControls({ source, change, result }: {
 function StudyDrawer({ initial, initialTarget, close }: {
   initial: StudySource; initialTarget: string; close: () => void
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current!
-    d.showModal()
-    return () => d.close()
-  }, [])
   const [source, change] = useState(initial)
   const [since, setSince] = useState('')
   const [period, setPeriod] = useState('3M')
@@ -119,14 +113,7 @@ function StudyDrawer({ initial, initialTarget, close }: {
   const title = source.kind === 'macro' ? 'Régimen macro' : source.kind === 'rotation'
     ? source.symbol + ' · Circuito semanal' : 'McClellan · NYSE'
   const targets = [...new Set([initialTarget, SPY, TLT, target])].filter(t => !levels[t])
-  return <dialog ref={ref} aria-label="Estudio rápido" onCancel={close}
-    onClick={e => { if (e.target === e.currentTarget && e.clientX < e.currentTarget.getBoundingClientRect().left) close() }}
-    className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[690px] max-w-full overflow-y-auto overscroll-contain border-l border-line-strong bg-surface text-xs text-ink backdrop:bg-canvas/60">
-    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface px-5 py-4">
-      <div><div className="eyebrow">Estudio rápido</div><h2 className="mt-1 text-lg font-semibold">{title}</h2></div>
-      <button className="rounded-lg p-2 hover:bg-surface-3" aria-label="Cerrar estudio" onClick={close}><X size={18}/></button>
-    </header>
-    <div className="space-y-4 p-4 sm:p-5">
+  return <StudyDialog title={title} close={close}>
       {source.kind === 'macro' && <MacroControls source={source} change={change} result={q.data} />}
       {source.kind === 'rotation' && <div className="space-y-2">
         <div className="font-medium">Liderazgo → Debilitando → Rezagado → Mejorando → Liderazgo</div>
@@ -170,6 +157,25 @@ function StudyDrawer({ initial, initialTarget, close }: {
           if (source.kind === 'macro') change({ ...source, rules: source.rules.filter(r => selected.includes(r.axis)) })
           setSince(start)
         }}/>}
+  </StudyDialog>
+}
+
+export function StudyDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  return <dialog ref={ref} aria-label="Estudio rápido" onCancel={close}
+    onClick={e => { if (e.target === e.currentTarget && e.clientX < e.currentTarget.getBoundingClientRect().left) close() }}
+    className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[690px] max-w-full overflow-y-auto overscroll-contain border-l border-line-strong bg-surface text-xs text-ink backdrop:bg-canvas/60">
+    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface px-5 py-4">
+      <div><div className="eyebrow">Estudio rápido</div><h2 className="mt-1 text-lg font-semibold">{title}</h2></div>
+      <button className="rounded-lg p-2 hover:bg-surface-3" aria-label="Cerrar estudio" onClick={close}><X size={18}/></button>
+    </header>
+    <div className="space-y-4 p-4 sm:p-5">
+      {children}
     </div>
   </dialog>
 }
@@ -262,19 +268,23 @@ function StudyResults({ data, source, subset, period, setPeriod }: {
   </>
 }
 
-function EventDetail({ event, row, period, target, rotation }: {
-  event: StudyEvent; row: StudyOutcome; period: string; target: string; rotation: boolean
+export function EventDetail({ event, row, period, target, rotation, guides }: {
+  event: StudyEvent; row: StudyOutcome; period: string; target: string; rotation: boolean; guides?: PaneSpec['series']
 }) {
-  const q = useQuery({ queryKey: ['study-window', target, row.chart_start, row.chart_end], enabled: !row.missing,
-    queryFn: () => get<LinePoint[]>('/event-studies/window?' + new URLSearchParams({
-      target, start: row.chart_start!, end: row.chart_end!,
+  const withSma = guides !== undefined
+  const q = useQuery({ queryKey: ['study-window', target, row.chart_start, row.chart_end, withSma], enabled: !row.missing,
+    queryFn: () => get<(LinePoint & { sma50?: number })[]>('/event-studies/window?' + new URLSearchParams({
+      target, start: row.chart_start!, end: row.chart_end!, with_sma: String(withSma),
     })) })
   const exit = row.exits[period]
   const panes = useMemo<PaneSpec[]>(() => [{ series: [{
     type: 'line', id: 'target', label: levels[target] ? levels[target] + ' (%)' : target, data: q.data ?? [], color: 'var(--s1)',
     markers: [{ time: event.day, position: 'belowBar', shape: 'arrowUp', color: 'var(--accent)', text: 'Señal' },
       ...(exit ? [{ time: exit, position: 'aboveBar' as const, shape: 'circle' as const, color: 'var(--s3)', text: period }] : [])],
-  }] }], [target, q.data, event.day, exit, period])
+  }, ...(guides ?? []), ...(withSma ? [{
+    type: 'line' as const, id: 'sma50', label: 'SMA50', color: 'var(--s4)', width: 1 as const,
+    data: q.data?.flatMap(p => p.sma50 == null ? [] : [{ time: p.time, value: p.sma50 }]) ?? [],
+  }] : [])] }], [target, q.data, event.day, exit, period, guides, withSma])
   return <div className="mb-3 space-y-2 rounded-lg bg-surface-2 p-3 text-ink-2">
     {event.evidence.map(e => <div key={e.label + e.observed} className="flex flex-wrap justify-between gap-1">
       <span>{e.label} {!rotation && <strong className="num text-ink">{e.bars ? 'P' : ''}{fmtNum(e.value)}</strong>}</span>

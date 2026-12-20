@@ -2114,3 +2114,68 @@ export interface StudyResult {
     warnings: string[]
   }
 }
+
+export type TurnCondition = 'above' | 'recent' | 'high' | 'line' | 'strategy'
+export interface TurnRequest {
+  universe: string
+  symbol: string | null
+  origin: Quadrant | null
+  destination: Quadrant
+  since: string | null
+  conditions: TurnCondition[]
+  isolate: TurnCondition | null
+  window: number
+  natural: boolean
+  width: number
+  strategy: string | null
+}
+
+export interface TurnEpisode {
+  key: string
+  event: StudyEvent
+  outcome: StudyOutcome
+  flags: Partial<Record<TurnCondition, boolean | null>>
+  technicals: {
+    close: number | null
+    sma: number | null
+    streak: number | null
+    second: string | null
+    high: Evidence | null
+    floor: Evidence | null
+    anchors: Evidence[]
+    projected: number | null
+    prior_level: number | null
+    prior_close: number | null
+    descending: boolean | null
+  }
+  mae: Record<string, number>
+  mfe: Record<string, number>
+  held: Record<string, boolean>
+}
+
+export interface TurnStats {
+  total: number
+  count: number
+  blocks: number
+  median: number | null
+  mean: number | null
+  positive: number | null
+  mae: number | null
+  mfe: number | null
+  held_pct: number | null
+  floor_count: number
+}
+export type TurnBucket = 'selected' | 'control' | 'unknown' | 'outside'
+export interface TurnResult {
+  start: string | null
+  end: string | null
+  instruments: number
+  warnings: string[]
+  engine_version: string
+  entry_text: string | null
+  comparison: {
+    steps: { condition: TurnCondition; matches: number; unknown: number }[]
+    horizons: { period: string; sessions: number; selected: TurnStats; control: TurnStats }[]
+    rows: { bucket: TurnBucket; episode: TurnEpisode }[]
+  }
+}

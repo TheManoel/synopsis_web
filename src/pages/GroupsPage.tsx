@@ -1,3 +1,4 @@
+import { TurnStudyButton } from '../components/TurnStudy'
 import { StudyButton } from '../components/QuickStudy'
 import clsx from 'clsx'
 import { ArrowRight, Clock, Pause, Play, RotateCcw, Zap } from 'lucide-react'
@@ -242,6 +243,7 @@ function GroupReading({ board, group }: { board: RotationBoard; group: RotationG
     >
       <div className="flex flex-wrap items-center gap-2">
         <QuadrantPill q={group.quadrant} />
+        {tf === 'weekly' && <TurnStudyButton board={board} group={group} />}
         {tf === 'weekly' && <StudyButton label="Estudiar circuito" target={group.key}
           source={{ kind: 'rotation', universe: board.code, symbol: group.symbol, control: 'improving' }} />}
         {group.dwell_bars != null && (
