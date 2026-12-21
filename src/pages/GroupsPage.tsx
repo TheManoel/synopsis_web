@@ -244,7 +244,7 @@ function GroupReading({ board, group }: { board: RotationBoard; group: RotationG
       <div className="flex flex-wrap items-center gap-2">
         <QuadrantPill q={group.quadrant} />
         {tf === 'weekly' && <TurnStudyButton board={board} group={group} />}
-        {tf === 'weekly' && <StudyButton label="Estudiar circuito" target={group.key}
+        {tf === 'weekly' && <StudyButton label="Estudiar ciclo completo" target={group.key}
           source={{ kind: 'rotation', universe: board.code, symbol: group.symbol, control: 'improving' }} />}
         {group.dwell_bars != null && (
           <span className="text-xs text-ink-2">
@@ -739,7 +739,7 @@ export function GroupsPage() {
   const tf: Timeframe = params.get('tf') === 'daily' ? 'daily' : 'weekly'
   const q = useRotationBoard(code, tf)
   const board = q.data
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(() => params.get('giro'))
 
   const set = (k: string, v: string) =>
     setParams((p) => {

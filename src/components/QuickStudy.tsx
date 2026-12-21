@@ -160,7 +160,7 @@ function StudyDrawer({ initial, initialTarget, close }: {
   </StudyDialog>
 }
 
-export function StudyDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function StudyDialog({ title, close, children, floating = false }: { title: string; close: () => void; children: ReactNode; floating?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current!
@@ -168,8 +168,14 @@ export function StudyDialog({ title, close, children }: { title: string; close: 
     return () => d.close()
   }, [])
   return <dialog ref={ref} aria-label="Estudio rápido" onCancel={close}
-    onClick={e => { if (e.target === e.currentTarget && e.clientX < e.currentTarget.getBoundingClientRect().left) close() }}
-    className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[690px] max-w-full overflow-y-auto overscroll-contain border-l border-line-strong bg-surface text-xs text-ink backdrop:bg-canvas/60">
+    onClick={e => {
+      if (e.target !== e.currentTarget) return
+      const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect()
+      if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) close()
+    }}
+    className={clsx('fixed max-w-full overflow-y-auto overscroll-contain border-line-strong bg-surface text-xs text-ink backdrop:bg-canvas/60',
+      floating ? 'inset-0 m-auto h-[95dvh] max-h-[95dvh] w-[96vw] rounded-2xl border shadow-2xl' :
+        'inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[690px] border-l')}>
     <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface px-5 py-4">
       <div><div className="eyebrow">Estudio rápido</div><h2 className="mt-1 text-lg font-semibold">{title}</h2></div>
       <button className="rounded-lg p-2 hover:bg-surface-3" aria-label="Cerrar estudio" onClick={close}><X size={18}/></button>
