@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ChartNoAxesCombined, ChevronDown, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChartNoAxesCombined, ChevronDown } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { StudyDialog } from './studies/StudyDialog'
 import { get, post } from '../lib/api'
 import { DASH, fmtDate, fmtNum, fmtPct, fmtSigned } from '../lib/format'
 import type { AxisRule, LinePoint, MacroStudy, StudyAxis, StudyEvent, StudyOutcome, StudyResult, StudySource } from '../lib/types'
@@ -158,32 +159,6 @@ function StudyDrawer({ initial, initialTarget, close }: {
           setSince(start)
         }}/>}
   </StudyDialog>
-}
-
-export function StudyDialog({ title, close, children, floating = false }: { title: string; close: () => void; children: ReactNode; floating?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current!
-    d.showModal()
-    return () => d.close()
-  }, [])
-  return <dialog ref={ref} aria-label="Estudio rápido" onCancel={close}
-    onClick={e => {
-      if (e.target !== e.currentTarget) return
-      const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect()
-      if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) close()
-    }}
-    className={clsx('fixed max-w-full overflow-y-auto overscroll-contain border-line-strong bg-surface text-xs text-ink backdrop:bg-canvas/60',
-      floating ? 'inset-0 m-auto h-[95dvh] max-h-[95dvh] w-[96vw] rounded-2xl border shadow-2xl' :
-        'inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[690px] border-l')}>
-    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface px-5 py-4">
-      <div><div className="eyebrow">Estudio rápido</div><h2 className="mt-1 text-lg font-semibold">{title}</h2></div>
-      <button className="rounded-lg p-2 hover:bg-surface-3" aria-label="Cerrar estudio" onClick={close}><X size={18}/></button>
-    </header>
-    <div className="space-y-4 p-4 sm:p-5">
-      {children}
-    </div>
-  </dialog>
 }
 
 function StudyResults({ data, source, subset, period, setPeriod }: {

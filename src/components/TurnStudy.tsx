@@ -2,7 +2,7 @@ import { ChartNoAxesCombined } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { RotationBoard, RotationGroup } from '../lib/types'
-import { StudyDialog } from './QuickStudy'
+import { StudyDialog } from './studies/StudyDialog'
 import { TimedStudy } from './turns/TimedStudy'
 
 type Props = { board: RotationBoard; group: RotationGroup }

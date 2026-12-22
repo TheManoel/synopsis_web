@@ -5,6 +5,7 @@ import { DASH, fmtDate, fmtLevel, fmtNum, fmtPct } from '../../lib/format'
 import type { Scale, ScreenHit, UniverseScreen } from '../../lib/types'
 import { Card, InfoTip, Pill, Warnings } from '../ui'
 import { Signed } from './BacktestResults'
+import { RectangleStudy } from './RectangleStudy'
 import { NoteMark } from '../notes/NoteButton'
 
 /** The screen of a universe: the members whose entry rule holds now. Every
@@ -81,6 +82,7 @@ export function UniverseScreenResults({ r, stale, onOpenSymbol }: { r: UniverseS
         </div>
       </div>
       <Warnings items={r.warnings} />
+      <RectangleStudy episodes={r.rectangles} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           { label: 'Con señal', value: fmtNum(c.hits, 0), hint: r.lookback === 1 ? 'La regla de entrada se cumple en la última sesión.' : `La regla de entrada se cumplió en alguna de las últimas ${r.lookback} sesiones.` },
@@ -130,6 +132,7 @@ export function UniverseScreenResults({ r, stale, onOpenSymbol }: { r: UniverseS
                   <th className="w-0 py-2 pl-4" aria-hidden />
                   {head('ticker', 'Valor', undefined, 'left')}
                   {head('signal', 'Señal', 'Última sesión en que se cumplió la regla de entrada', 'left')}
+                  {!!r.rectangles?.length && <th className="px-2 py-2 font-medium">Episodio</th>}
                   {head('run', 'Racha', 'Sesiones seguidas cumpliéndose (1 = nueva)')}
                   <th className="whitespace-nowrap px-2 py-2 text-right font-medium">Cierre</th>
                   {head('change', 'Día', 'Variación del último cierre sobre el anterior')}
@@ -168,6 +171,9 @@ export function UniverseScreenResults({ r, stale, onOpenSymbol }: { r: UniverseS
                         </span>
                       )}
                     </td>
+                    {!!r.rectangles?.length && <td className="px-2">
+                      <RectangleStudy episodes={r.rectangles} target={{ key: h.key, day: h.signal_date }}/>
+                    </td>}
                     <td className="px-2 py-1.5 text-right">
                       {h.run_length === 1 ? <Pill tone="accent">nueva</Pill> : <span className="text-ink-2">{h.run_length}</span>}
                     </td>

@@ -57,9 +57,10 @@ export class EventLinesPrimitive implements ISeriesPrimitive<Time> {
       ctx.textAlign = 'center'
       // Several events on one session stack their labels instead of overprinting.
       const stack = new Map<string, number>()
+      const labels: { left: number; right: number; row: number }[] = []
       for (const e of this.events) {
         const x = scale.timeToCoordinate(e.time as Time)
-        if (x == null || x < 0 || x > mediaSize.width) continue
+        if (x == null || x < -0.5 || x > mediaSize.width) continue
         const n = stack.get(`${e.time}${e.up}`) ?? 0
         stack.set(`${e.time}${e.up}`, n + 1)
         const xs = Math.round(x) + 0.5
@@ -75,9 +76,17 @@ export class EventLinesPrimitive implements ISeriesPrimitive<Time> {
         ctx.setLineDash([])
         if (e.arrow === false) {
           if (e.text) {
+            // Near the right edge, put the label before its boundary. Two
+            // different dates can be only a few pixels apart on narrow charts.
+            const width = ctx.measureText(e.text).width
+            const left = xs + 4 + width <= mediaSize.width ? xs + 4 : Math.max(0, xs - 4 - width)
+            const right = left + width
+            let row = n
+            while (labels.some(l => l.row === row && left < l.right + 4 && right + 4 > l.left)) row++
+            labels.push({ left, right, row })
             ctx.fillStyle = e.color
             ctx.textAlign = 'left'
-            ctx.fillText(e.text, xs + 4, 12 + n * 13)
+            ctx.fillText(e.text, left, 12 + row * 13)
             ctx.textAlign = 'center'
           }
           continue

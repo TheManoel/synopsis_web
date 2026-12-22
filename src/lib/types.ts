@@ -858,7 +858,40 @@ export interface BacktestSeries {
   overlays: Overlay[]
 }
 
+/** Snapshot taken at the closing cross, including rejected candidates. */
+export interface RectangleEpisode {
+  key: string
+  name: string
+  day: string
+  provisional: boolean
+  accepted: boolean
+  first: string
+  detected: string
+  duration: number
+  prior_day: string | null
+  prior_close: number | null
+  impulse_pct: number | null
+  impulse_ok: boolean
+  bottom: number
+  top: number
+  bottom_legs: number
+  top_legs: number
+  touches: { time: string; value: number; side: 'T' | 'B'; confirmed: string }[]
+  thirds: { start: string; end: string; mean: number; position_pct: number }[]
+  traversals: number | null
+  balance_pct: number | null
+  max_balance_pct: number
+  balance_ok: boolean
+  close: number
+  extension_pct: number
+  min_extension_pct: number
+  required_close: number
+  extension_ok: boolean
+  bars: { time: string; open: number | null; high: number | null; low: number | null; close: number | null }[]
+}
+
 export interface Backtest {
+  rectangles: RectangleEpisode[]
   /** "custom" for hand-written rules. */
   strategy_id: string
   strategy_label: string
@@ -1103,6 +1136,7 @@ export interface ScreenHit {
 }
 
 export interface UniverseScreen {
+  rectangles: RectangleEpisode[]
   strategy_id: string
   strategy_label: string
   rules: Composition

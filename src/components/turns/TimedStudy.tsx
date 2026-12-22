@@ -7,6 +7,7 @@ import { DASH, fmtDate, fmtLevel, fmtNum, fmtPct } from '../../lib/format'
 import { QUADRANTS, QUADRANT_COLOR } from '../../lib/rotation'
 import type { Quadrant, RotationBoard, RotationGroup } from '../../lib/types'
 import { ErrorState, Skeleton, Warnings } from '../ui'
+import { EpisodePicker } from '../studies/StudyDialog'
 import { TurnChart } from './TurnChart'
 import { field, metrics, point, quadrant, type Definition, type Filter, type Result, type Views } from './types'
 
@@ -113,14 +114,13 @@ function EpisodePanel({ req, result, update, views, setViews }: {
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <strong>Detalle del episodio</strong>
-      <select aria-label="Episodio" value={d.symbol + '/' + current} className={field} onChange={e => {
-        const [focus_symbol, focus_day] = e.target.value.split('/')
+      <EpisodePicker value={d.symbol + '/' + current} onChange={value => {
+        const [focus_symbol, focus_day] = value.split('/')
         update({ focus_day, focus_symbol })
-      }}>
-        {result.rows.map(r => <option key={r.symbol + r.day} value={r.symbol + '/' + r.day}>
-          {r.symbol} · {fmtDate(r.day)} · Salto {fmtNum(r.movement.jump)} · {r.unavailable ? 'Sin precios' : r.value != null ? fmtPct(r.value) : 'Pendiente'}
-        </option>)}
-      </select>
+      }} options={result.rows.map(r => ({
+        value: r.symbol + '/' + r.day,
+        label: [r.symbol, fmtDate(r.day), 'Salto ' + fmtNum(r.movement.jump), r.unavailable ? 'Sin precios' : r.value != null ? fmtPct(r.value) : 'Pendiente'].join(' · '),
+      }))}/>
     </div>
     <div className="flex flex-wrap gap-2">
       {d.episode.circuit.map((day,i) => <span key={day} className="font-medium" style={{ color: QUADRANT_COLOR[req.path[i]] }}>

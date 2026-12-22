@@ -37,7 +37,7 @@ export interface Marker {
 }
 
 export type SeriesSpec =
-  /** `whitespace`: sessions after the last bar (no value yet) so markers can sit in the future. */
+  /** `whitespace`: dates without a value, including future sessions. */
   | { type: 'candles'; id: string; label: string; data: { time: string; open: number; high: number; low: number; close: number }[]; format?: (v: number) => string; markers?: Marker[]; whitespace?: string[] }
   /** `hidden`: no line, only its value in the legend (a level drawn as zones).
    * `step`: a level that holds until the next session changes it (no slope between values).
@@ -80,6 +80,13 @@ function resolve(color: string): string {
   const m = /^var\((--[\w-]+)\)$/.exec(color)
   if (!m) return color
   return getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() || color
+}
+
+function withWhitespace<T extends { time: string }>(data: T[], dates: string[] | undefined) {
+  if (!dates?.length) return data
+  const times = new Set(data.map(d => d.time))
+  return [...data, ...dates.filter(day => !times.has(day)).map(time => ({ time }))]
+    .sort((a, b) => a.time.localeCompare(b.time))
 }
 
 /**
@@ -180,10 +187,7 @@ export function TimeChart({
             },
             paneIndex,
           )
-          api.setData([
-            ...s.data.map((d) => ({ ...d, time: d.time as Time })),
-            ...(s.whitespace ?? []).map((t) => ({ time: t as Time })),
-          ])
+          api.setData(withWhitespace(s.data.map(d => ({ ...d })), s.whitespace))
           if (s.markers?.length)
             createSeriesMarkers(
               api,

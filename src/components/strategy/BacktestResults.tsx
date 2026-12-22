@@ -6,6 +6,7 @@ import { seriesColor } from '../../lib/theme'
 import type { Backtest, Overlay, PerformanceSummary, Scale as SeriesScale } from '../../lib/types'
 import { TimeChart, type Marker, type PaneSpec, type Pt, type SeriesSpec, type ZoneLayer } from '../charts/TimeChart'
 import { Card, InfoTip, Pill, Segmented, Warnings } from '../ui'
+import { RectangleStudy } from './RectangleStudy'
 import { NotesButton } from '../notes/NoteButton'
 
 /** The result of a backtest, as the Strategy Lab and the Symbols page show it. */
@@ -270,6 +271,7 @@ function TradesTable({ r, onAnalyze }: { r: Backtest; onAnalyze?: AnalyzeWindow 
                 <th className="px-2 py-2 text-right font-medium">Rentabilidad</th>
                 <th className="px-2 py-2 text-right font-medium" title="Lo mejor que llegó a ir (precio)">MFE</th>
                 <th className="px-4 py-2 text-right font-medium" title="Lo peor que llegó a ir (precio)">MAE</th>
+                {!!r.rectangles?.length && <th className="px-2 py-2 font-medium">Episodio</th>}
                 {onAnalyze && <th className="py-2 pr-3" aria-label="Analizar" />}
               </tr>
             </thead>
@@ -295,6 +297,9 @@ function TradesTable({ r, onAnalyze }: { r: Backtest; onAnalyze?: AnalyzeWindow 
                   </td>
                   <td className="px-2 py-1.5 text-right text-ink-2">{pct1(t.mfe_pct)}</td>
                   <td className="px-4 py-1.5 text-right text-ink-2">{pct1(t.mae_pct)}</td>
+                  {!!r.rectangles?.length && <td className="px-2">
+                    <RectangleStudy episodes={r.rectangles} target={{ key: r.instrument_key, day: t.signal_date }}/>
+                  </td>}
                   {onAnalyze && (
                     <td className="py-1 pr-3 text-right">
                       <button
@@ -352,6 +357,7 @@ export function BacktestResults({
         </div>
       </div>
       <Warnings items={r.warnings} />
+      <RectangleStudy episodes={r.rectangles} />
       <Comparison r={r} />
       <EquityCard r={r} />
       <PriceCard r={r} />
